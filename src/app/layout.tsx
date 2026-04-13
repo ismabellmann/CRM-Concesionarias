@@ -1,16 +1,20 @@
+import type { Metadata, Viewport } from "next";
 import "@/css/satoshi.css";
 import "@/css/style.css";
-
-import { Sidebar } from "@/components/Layouts/sidebar";
 
 import "flatpickr/dist/flatpickr.min.css";
 import "jsvectormap/dist/jsvectormap.css";
 
-import { Header } from "@/components/Layouts/header";
-import type { Metadata } from "next";
-import NextTopLoader from "nextjs-toploader";
 import type { PropsWithChildren } from "react";
 import { Providers } from "./providers";
+import { PWAInstaller } from "@/components/pwa-installer";
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  themeColor: "#5750F1",
+};
 
 export const metadata: Metadata = {
   title: {
@@ -18,6 +22,18 @@ export const metadata: Metadata = {
     default: "Concesionaria Dashboard",
   },
   description: "Panel de gestión para concesionaria de vehículos",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Concesionaria",
+  },
+  icons: {
+    apple: [
+      { url: "/icons/icon-192x192.png", sizes: "192x192" },
+      { url: "/icons/icon-512x512.png", sizes: "512x512" },
+    ],
+  },
 };
 
 export default function RootLayout({ children }: PropsWithChildren) {
@@ -25,23 +41,8 @@ export default function RootLayout({ children }: PropsWithChildren) {
     <html lang="es" suppressHydrationWarning>
       <body>
         <Providers>
-          <NextTopLoader color="#5750F1" showSpinner={false} />
-
-          <div className="flex min-h-screen">
-            <div className="w-16 shrink-0">
-              <Sidebar />
-            </div>
-
-            <div className="flex min-w-0 flex-1 flex-col">
-              <div className="h-12 shrink-0">
-                <Header />
-              </div>
-
-              <main className="flex-1 overflow-auto p-4 md:p-6">
-                {children}
-              </main>
-            </div>
-          </div>
+          <PWAInstaller />
+          {children}
         </Providers>
       </body>
     </html>

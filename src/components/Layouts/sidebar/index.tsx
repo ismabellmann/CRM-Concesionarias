@@ -6,11 +6,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSidebarContext } from "./sidebar-context";
 import { HomeIcon } from "./icons";
-import { History } from "lucide-react";
+import { History, ChevronLeft, ChevronRight } from "lucide-react";
 
 export function Sidebar() {
   const pathname = usePathname();
-  const { isMobile, isOpen, setIsOpen } = useSidebarContext();
+  const { isMobile, isOpen, setIsOpen, toggleSidebar } = useSidebarContext();
+  const isCollapsed = !isOpen && !isMobile;
 
   return (
     <>
@@ -26,7 +27,9 @@ export function Sidebar() {
           "h-screen border-r border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-dark",
           isMobile
             ? "fixed bottom-0 top-0 z-50 w-64"
-            : "sticky top-0 w-20 shrink-0",
+            : isCollapsed
+              ? "w-16 shrink-0"
+              : "w-56 shrink-0",
         )}
       >
         <div className="flex h-full flex-col items-center py-4">
@@ -42,10 +45,11 @@ export function Sidebar() {
                 pathname === "/"
                   ? "bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400"
                   : "text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800",
+                isCollapsed && "justify-center",
               )}
             >
               <HomeIcon className="size-5 shrink-0" />
-              <span className="whitespace-nowrap">Panel</span>
+              {!isCollapsed && <span className="whitespace-nowrap">Panel</span>}
             </Link>
 
             <Link
@@ -55,12 +59,29 @@ export function Sidebar() {
                 pathname === "/historico"
                   ? "bg-orange-50 text-orange-600 dark:bg-orange-900/20 dark:text-orange-400"
                   : "text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800",
+                isCollapsed && "justify-center",
               )}
             >
               <History className="size-5 shrink-0" />
-              <span className="whitespace-nowrap">Histórico</span>
+              {!isCollapsed && (
+                <span className="whitespace-nowrap">Histórico</span>
+              )}
             </Link>
           </nav>
+
+          <button
+            onClick={toggleSidebar}
+            className={cn(
+              "mt-auto rounded-lg p-2 hover:bg-gray-100 dark:hover:bg-gray-800",
+              isCollapsed && "w-full justify-center",
+            )}
+          >
+            {isCollapsed ? (
+              <ChevronRight className="size-5 text-gray-600 dark:text-gray-400" />
+            ) : (
+              <ChevronLeft className="size-5 text-gray-600 dark:text-gray-400" />
+            )}
+          </button>
         </div>
       </aside>
     </>
