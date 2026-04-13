@@ -1,26 +1,58 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { saveContact, getCurrentUser, updateContact } from "@/utils/storage";
-import { Contact } from "@/types";
+import {
+  saveContact,
+  getCurrentUser,
+  updateContact,
+  saveCar,
+  getAvailableCars,
+  saveNote,
+} from "@/utils/storage";
+import { Contact, IntencionContacto, TipoVenta, Car } from "@/types";
 
 interface ContactModalProps {
   isOpen: boolean;
   onClose: () => void;
   contact?: Contact | null;
+  onContactCreated?: (contact: Contact) => void;
 }
 
-export function ContactModal({ isOpen, onClose, contact }: ContactModalProps) {
+export function ContactModal({
+  isOpen,
+  onClose,
+  contact,
+  onContactCreated,
+}: ContactModalProps) {
   const [nombreCompleto, setNombreCompleto] = useState("");
   const [email, setEmail] = useState("");
   const [telefono, setTelefono] = useState("");
+  const [cuil, setCuil] = useState("");
+  const [fechaNacimiento, setFechaNacimiento] = useState("");
+  const [intencion, setIntencion] = useState<IntencionContacto>("ninguna");
+  const [showVentaModal, setShowVentaModal] = useState(false);
+  const [tipoVenta, setTipoVenta] = useState<TipoVenta>("directa");
+  const [showCompraModal, setShowCompraModal] = useState(false);
+  const [vehiculosDisponibles, setVehiculosDisponibles] = useState<Car[]>([]);
+  const [searchVehiculo, setSearchVehiculo] = useState("");
+  const [vehiculoSeleccionado, setVehiculoSeleccionado] = useState<Car | null>(
+    null,
+  );
+  const [showBusquedaModal, setShowBusquedaModal] = useState(false);
+  const [busquedaDetalle, setBusquedaDetalle] = useState("");
 
   useEffect(() => {
     if (isOpen) {
+      setVehiculosDisponibles(getAvailableCars());
       if (contact) {
         setNombreCompleto(contact.nombre_completo);
         setEmail(contact.email);
         setTelefono(contact.telefono);
+        setCuil(contact.cuil);
+        setFechaNacimiento(contact.fecha_nacimiento);
+        setIntencion(contact.intencion);
+        setTipoVenta(contact.tipo_venta || "directa");
+        setVehiculoSeleccionado(null);
       } else {
         resetForm();
       }
@@ -31,6 +63,13 @@ export function ContactModal({ isOpen, onClose, contact }: ContactModalProps) {
     setNombreCompleto("");
     setEmail("");
     setTelefono("");
+    setCuil("");
+    setFechaNacimiento("");
+    setIntencion("ninguna");
+    setTipoVenta("directa");
+    setVehiculoSeleccionado(null);
+    setSearchVehiculo("");
+    setBusquedaDetalle("");
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -43,25 +82,88 @@ export function ContactModal({ isOpen, onClose, contact }: ContactModalProps) {
         nombre_completo: nombreCompleto,
         email,
         telefono,
+        cuil: cuil,
+        fecha_nacimiento: fechaNacimiento,
+        intencion,
+        tipo_venta: intencion === "vender" ? tipoVenta : undefined,
+        id_vehiculo_interes:
+          intencion === "comprar"
+            ? vehiculoSeleccionado?.id_vehiculo
+            : undefined,
       });
     } else {
-      saveContact({
+      const savedContact = saveContact({
         id_usuario: user.id,
         nombre_completo: nombreCompleto,
         email,
         telefono,
+        cuil: cuil,
+        fecha_nacimiento: fechaNacimiento,
+        intencion,
+        tipo_venta: intencion === "vender" ? tipoVenta : undefined,
+        id_vehiculo_interes:
+          intencion === "comprar"
+            ? vehiculoSeleccionado?.id_vehiculo
+            : undefined,
       });
+
+      if (intencion === "vender") {
+        setShowVentaModal(true);
+        return;
+      } else if (intencion === "comprar" && vehiculoSeleccionado) {
+        setShowCompraModal(true);
+        return;
+      } else if (intencion === "buscando") {
+        setShowBusquedaModal(true);
+        return;
+      }
+
+      if (onContactCreated) {
+        onContactCreated(savedContact);
+      }
     }
 
     onClose();
     resetForm();
   };
 
+  const handleVentaComplete = () => {
+    setShowVentaModal(false);
+    onClose();
+    resetForm();
+  };
+
+  const handleCompraComplete = () => {
+    setShowCompraModal(false);
+    onClose();
+    resetForm();
+  };
+
+  const handleBusquedaComplete = () => {
+    const user = getCurrentUser();
+    if (!user) return;
+
+    saveNote({
+      id_usuario: user.id,
+      contenido: `Búsqueda de vehículo - Contacto: ${nombreCompleto}\n\nDetalle: ${busquedaDetalle}\n\nTeléfono: ${telefono}\nEmail: ${email}`,
+    });
+
+    setShowBusquedaModal(false);
+    onClose();
+    resetForm();
+  };
+
+  const vehiculosFiltrados = vehiculosDisponibles.filter(
+    (v) =>
+      v.fabricante.toLowerCase().includes(searchVehiculo.toLowerCase()) ||
+      v.modelo.toLowerCase().includes(searchVehiculo.toLowerCase()),
+  );
+
   if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
         <div className="mb-6 flex items-center justify-between">
           <h2 className="text-xl font-bold text-gray-900">
             {contact ? "Editar Contacto" : "Agregar Contacto"}
@@ -70,15 +172,27 @@ export function ContactModal({ isOpen, onClose, contact }: ContactModalProps) {
             onClick={onClose}
             className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
           >
-            <svg className="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            <svg
+              className="size-5"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M6 18L18 6M6 6l12 12"
+              />
             </svg>
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700">Nombre Completo</label>
+            <label className="mb-1 block text-sm font-medium text-gray-700">
+              Nombre Completo
+            </label>
             <input
               type="text"
               value={nombreCompleto}
@@ -89,29 +203,157 @@ export function ContactModal({ isOpen, onClose, contact }: ContactModalProps) {
             />
           </div>
 
-          <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700">Email</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500"
-              placeholder="juan@email.com"
-            />
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">
+                Email
+              </label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500"
+                placeholder="juan@email.com"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">
+                Teléfono
+              </label>
+              <input
+                type="tel"
+                value={telefono}
+                onChange={(e) => setTelefono(e.target.value)}
+                required
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500"
+                placeholder="+54 11 1234 5678"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">
+                CUIL
+              </label>
+              <input
+                type="text"
+                value={cuil}
+                onChange={(e) => setCuil(e.target.value)}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500"
+                placeholder="12345678"
+                maxLength={10}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">
+                Fecha de Nacimiento
+              </label>
+              <input
+                type="date"
+                value={fechaNacimiento}
+                onChange={(e) => setFechaNacimiento(e.target.value)}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500"
+              />
+            </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700">Teléfono</label>
-            <input
-              type="tel"
-              value={telefono}
-              onChange={(e) => setTelefono(e.target.value)}
-              required
+            <label className="mb-1 block text-sm font-medium text-gray-700">
+              Intención del Contacto
+            </label>
+            <select
+              value={intencion}
+              onChange={(e) =>
+                setIntencion(e.target.value as IntencionContacto)
+              }
               className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500"
-              placeholder="+54 11 1234 5678"
-            />
+            >
+              <option value="ninguna">Sin intención específica</option>
+              <option value="vender">Quiere vender un vehículo</option>
+              <option value="comprar">Quiere comprar un vehículo</option>
+              <option value="buscando">Está buscando un vehículo</option>
+            </select>
           </div>
+
+          {intencion === "vender" && (
+            <div className="rounded-lg border border-blue-200 bg-blue-50 p-3">
+              <p className="mb-2 text-sm text-blue-800">
+                Al guardar, se mostrará el formulario para registrar el vehículo
+                a vender.
+              </p>
+            </div>
+          )}
+
+          {intencion === "comprar" && (
+            <div className="space-y-2">
+              <label className="mb-1 block text-sm font-medium text-gray-700">
+                Vehículo de Interés (opcional)
+              </label>
+              <input
+                type="text"
+                value={searchVehiculo}
+                onChange={(e) => setSearchVehiculo(e.target.value)}
+                placeholder="Buscar por fabricante o modelo..."
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500"
+              />
+              {searchVehiculo && (
+                <div className="max-h-32 overflow-y-auto rounded-md border bg-white">
+                  {vehiculosFiltrados.length === 0 ? (
+                    <p className="p-2 text-sm text-gray-500">
+                      No se encontraron vehículos
+                    </p>
+                  ) : (
+                    vehiculosFiltrados.slice(0, 5).map((v) => (
+                      <button
+                        key={v.id_vehiculo}
+                        type="button"
+                        onClick={() => {
+                          setVehiculoSeleccionado(v);
+                          setSearchVehiculo(`${v.fabricante} ${v.modelo}`);
+                        }}
+                        className={`w-full px-3 py-2 text-left text-sm hover:bg-gray-100 ${
+                          vehiculoSeleccionado?.id_vehiculo === v.id_vehiculo
+                            ? "bg-blue-50"
+                            : ""
+                        }`}
+                      >
+                        {v.fabricante} {v.modelo} ({v.anio})
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
+              {vehiculoSeleccionado && (
+                <div className="flex items-center justify-between rounded-md bg-green-50 p-2">
+                  <span className="text-sm text-green-800">
+                    Seleccionado: {vehiculoSeleccionado.fabricante}{" "}
+                    {vehiculoSeleccionado.modelo}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setVehiculoSeleccionado(null);
+                      setSearchVehiculo("");
+                    }}
+                    className="text-sm text-red-600 hover:underline"
+                  >
+                    Quitar
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {intencion === "buscando" && (
+            <div className="rounded-lg border border-purple-200 bg-purple-50 p-3">
+              <p className="mb-2 text-sm text-purple-800">
+                Al guardar, se creará una nota automáticamente con los datos de
+                búsqueda del cliente.
+              </p>
+            </div>
+          )}
 
           <div className="flex justify-end gap-3 pt-4">
             <button
@@ -130,6 +372,169 @@ export function ContactModal({ isOpen, onClose, contact }: ContactModalProps) {
           </div>
         </form>
       </div>
+
+      {showVentaModal && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50">
+          <div className="w-full max-w-sm rounded-xl bg-white p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="text-lg font-bold text-gray-900">
+                Registrar Vehículo a Vender
+              </h3>
+              <button
+                onClick={handleVentaComplete}
+                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100"
+              >
+                <svg
+                  className="size-5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M6 18L18 6M6 6l12 12"
+                  />
+                </svg>
+              </button>
+            </div>
+            <p className="mb-4 text-sm text-gray-600">
+              ¿Cómo desea vender el vehículo?
+            </p>
+            <div className="space-y-3">
+              <button
+                onClick={() => {
+                  setTipoVenta("directa");
+                  handleVentaComplete();
+                }}
+                className="w-full rounded-lg border border-green-300 bg-green-50 p-4 text-left hover:bg-green-100"
+              >
+                <p className="font-medium text-green-800">Venta Directa</p>
+                <p className="text-sm text-green-600">
+                  Vende directamente a la concesionaria
+                </p>
+              </button>
+              <button
+                onClick={() => {
+                  setTipoVenta("consignacion");
+                  handleVentaComplete();
+                }}
+                className="w-full rounded-lg border border-blue-300 bg-blue-50 p-4 text-left hover:bg-blue-100"
+              >
+                <p className="font-medium text-blue-800">
+                  Consignación Temporal
+                </p>
+                <p className="text-sm text-blue-600">
+                  El vehículo queda en consignación
+                </p>
+              </button>
+            </div>
+            <button
+              onClick={handleVentaComplete}
+              className="mt-4 w-full rounded-lg border border-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-50"
+            >
+              Omitir y cerrar
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showCompraModal && vehiculoSeleccionado && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50">
+          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="text-lg font-bold text-gray-900">
+                Vehículo Seleccionado
+              </h3>
+              <button
+                onClick={handleCompraComplete}
+                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100"
+              >
+                <svg
+                  className="size-5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M6 18L18 6M6 6l12 12"
+                  />
+                </svg>
+              </button>
+            </div>
+            <div className="rounded-lg border border-gray-200 p-4">
+              <p className="font-medium text-gray-900">
+                {vehiculoSeleccionado.fabricante} {vehiculoSeleccionado.modelo}
+              </p>
+              <p className="text-sm text-gray-500">
+                {vehiculoSeleccionado.anio} • {vehiculoSeleccionado.color}
+              </p>
+              <p className="mt-2 font-bold text-green-600">
+                {vehiculoSeleccionado.precio_vidriera}
+              </p>
+            </div>
+            <p className="mt-4 text-sm text-gray-600">
+              El contacto ha quedado registrado con interés en este vehículo.
+            </p>
+            <button
+              onClick={handleCompraComplete}
+              className="mt-4 w-full rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700"
+            >
+              Continuar
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showBusquedaModal && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50">
+          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="text-lg font-bold text-gray-900">
+                Detalle de Búsqueda
+              </h3>
+              <button
+                onClick={handleBusquedaComplete}
+                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100"
+              >
+                <svg
+                  className="size-5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M6 18L18 6M6 6l12 12"
+                  />
+                </svg>
+              </button>
+            </div>
+            <p className="mb-4 text-sm text-gray-600">
+              Ingrese los detalles del vehículo que está buscando este contacto.
+            </p>
+            <textarea
+              value={busquedaDetalle}
+              onChange={(e) => setBusquedaDetalle(e.target.value)}
+              placeholder="Ej: Busco un Toyota Corolla 2020-2023, automático, hasta $30,000..."
+              rows={5}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500"
+            />
+            <button
+              onClick={handleBusquedaComplete}
+              className="mt-4 w-full rounded-lg bg-purple-600 px-4 py-2 font-medium text-white hover:bg-purple-700"
+            >
+              Crear Nota de Búsqueda
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

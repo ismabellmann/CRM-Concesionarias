@@ -22,7 +22,13 @@ import {
   generateUUID,
   saveTransaccion,
 } from "@/utils/storage";
-import { Car, Contact, Note } from "@/types";
+import {
+  Car,
+  Contact,
+  Note,
+  TipoCombustible,
+  IntencionContacto,
+} from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -200,6 +206,9 @@ export default function DashboardContent() {
         nombre_completo: newContactName,
         email: newContactEmail,
         telefono: newContactPhone,
+        cuil: "",
+        fecha_nacimiento: "",
+        intencion: "ninguna",
       });
       contactId = newContact.id;
     }
@@ -266,6 +275,9 @@ export default function DashboardContent() {
         nombre_completo: returnNewContactName,
         email: returnNewContactEmail,
         telefono: returnNewContactPhone,
+        cuil: "",
+        fecha_nacimiento: "",
+        intencion: "ninguna",
       });
       contactId = newContact.id;
     }
@@ -1154,13 +1166,18 @@ export default function DashboardContent() {
 }
 
 function CarForm({ car, onClose }: { car: Car | null; onClose: () => void }) {
+  const [patente, setPatente] = useState(car?.patente || "");
   const [fabricante, setFabricante] = useState(car?.fabricante || "");
   const [modelo, setModelo] = useState(car?.modelo || "");
   const [anio, setAnio] = useState(car?.anio?.toString() || "");
   const [color, setColor] = useState(car?.color || "");
   const [kilometros, setKilometros] = useState(car?.kilometros || "");
   const [tipoCaja, setTipoCaja] = useState(car?.tipo_caja || "automatico");
-  const [precioRevista, setPrecioRevista] = useState(car?.precio_revista || "");
+  const [tipoCombustible, setTipoCombustible] = useState<TipoCombustible>(
+    car?.tipo_combustible || "nafta",
+  );
+  const [precioInfo, setPrecioInfo] = useState(car?.precio_info || "");
+  const [precioCliente, setPrecioCliente] = useState(car?.precio_cliente || "");
   const [precioVidriera, setPrecioVidriera] = useState(
     car?.precio_vidriera || "",
   );
@@ -1172,25 +1189,31 @@ function CarForm({ car, onClose }: { car: Car | null; onClose: () => void }) {
 
     if (car) {
       updateCar(car.id_vehiculo, {
+        patente,
         fabricante,
         modelo,
         anio: parseInt(anio),
         color,
         kilometros,
         tipo_caja: tipoCaja as "manual" | "automatico",
-        precio_revista: precioRevista,
+        tipo_combustible: tipoCombustible,
+        precio_info: precioInfo,
+        precio_cliente: precioCliente,
         precio_vidriera: precioVidriera,
       });
     } else {
       saveCar({
         id_usuario: user.id,
+        patente,
         fabricante,
         modelo,
         anio: parseInt(anio),
         color,
         kilometros,
         tipo_caja: tipoCaja as "manual" | "automatico",
-        precio_revista: precioRevista,
+        tipo_combustible: tipoCombustible,
+        precio_info: precioInfo,
+        precio_cliente: precioCliente,
         precio_vidriera: precioVidriera,
         imagenes: [],
       });
@@ -1200,6 +1223,17 @@ function CarForm({ car, onClose }: { car: Car | null; onClose: () => void }) {
 
   return (
     <form onSubmit={handleSubmit} className="grid gap-4 py-4">
+      <div className="grid gap-2">
+        <Label htmlFor="patente">Patente</Label>
+        <Input
+          id="patente"
+          value={patente}
+          onChange={(e) => setPatente(e.target.value.toUpperCase())}
+          required
+          placeholder="ABC 123"
+          maxLength={7}
+        />
+      </div>
       <div className="grid grid-cols-2 gap-4">
         <div className="grid gap-2">
           <Label htmlFor="fabricante">Fabricante</Label>
@@ -1269,15 +1303,46 @@ function CarForm({ car, onClose }: { car: Car | null; onClose: () => void }) {
           </Select>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid gap-2">
+        <Label>Tipo de Combustible</Label>
+        <div className="grid grid-cols-4 gap-2">
+          {(["nafta", "diesel", "gnc", "electrico"] as TipoCombustible[]).map(
+            (tipo) => (
+              <button
+                key={tipo}
+                type="button"
+                onClick={() => setTipoCombustible(tipo)}
+                className={`rounded-md border px-3 py-2 text-sm capitalize transition-colors ${
+                  tipoCombustible === tipo
+                    ? "border-blue-500 bg-blue-50 text-blue-700"
+                    : "border-gray-200 hover:bg-gray-50"
+                }`}
+              >
+                {tipo}
+              </button>
+            ),
+          )}
+        </div>
+      </div>
+      <div className="grid grid-cols-3 gap-4">
         <div className="grid gap-2">
-          <Label htmlFor="precioRevista">Precio Revista</Label>
+          <Label htmlFor="precioInfo">Precio Info</Label>
           <Input
-            id="precioRevista"
-            value={precioRevista}
-            onChange={(e) => setPrecioRevista(e.target.value)}
+            id="precioInfo"
+            value={precioInfo}
+            onChange={(e) => setPrecioInfo(e.target.value)}
             required
             placeholder="$25000"
+          />
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="precioCliente">Precio Cliente</Label>
+          <Input
+            id="precioCliente"
+            value={precioCliente}
+            onChange={(e) => setPrecioCliente(e.target.value)}
+            required
+            placeholder="$26000"
           />
         </div>
         <div className="grid gap-2">
@@ -1313,6 +1378,13 @@ function ContactForm({
   );
   const [email, setEmail] = useState(contact?.email || "");
   const [telefono, setTelefono] = useState(contact?.telefono || "");
+  const [cuil, setCuil] = useState(contact?.cuil || "");
+  const [fechaNacimiento, setFechaNacimiento] = useState(
+    contact?.fecha_nacimiento || "",
+  );
+  const [intencion, setIntencion] = useState<IntencionContacto>(
+    contact?.intencion || "ninguna",
+  );
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1324,6 +1396,9 @@ function ContactForm({
         nombre_completo: nombreCompleto,
         email,
         telefono,
+        cuil: cuil,
+        fecha_nacimiento: fechaNacimiento,
+        intencion,
       });
     } else {
       saveContact({
@@ -1331,6 +1406,9 @@ function ContactForm({
         nombre_completo: nombreCompleto,
         email,
         telefono,
+        cuil: cuil,
+        fecha_nacimiento: fechaNacimiento,
+        intencion: intencion,
       });
     }
     onClose();
@@ -1348,27 +1426,65 @@ function ContactForm({
           placeholder="Juan Pérez"
         />
       </div>
-      <div className="grid gap-2">
-        <Label htmlFor="email">Email</Label>
-        <Input
-          id="email"
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-          placeholder="juan@email.com"
-        />
+      <div className="grid grid-cols-2 gap-4">
+        <div className="grid gap-2">
+          <Label htmlFor="email">Email</Label>
+          <Input
+            id="email"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            placeholder="juan@email.com"
+          />
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="telefono">Teléfono</Label>
+          <Input
+            id="telefono"
+            type="tel"
+            value={telefono}
+            onChange={(e) => setTelefono(e.target.value)}
+            required
+            placeholder="+54 11 1234 5678"
+          />
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-4">
+        <div className="grid gap-2">
+          <Label htmlFor="cuil">CUIL</Label>
+          <Input
+            id="cuil"
+            type="text"
+            value={cuil}
+            onChange={(e) => setCuil(e.target.value)}
+            placeholder="00-00000000-0"
+            maxLength={13}
+          />
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="fechaNacimiento">Fecha de Nacimiento</Label>
+          <Input
+            id="fechaNacimiento"
+            type="date"
+            value={fechaNacimiento}
+            onChange={(e) => setFechaNacimiento(e.target.value)}
+          />
+        </div>
       </div>
       <div className="grid gap-2">
-        <Label htmlFor="telefono">Teléfono</Label>
-        <Input
-          id="telefono"
-          type="tel"
-          value={telefono}
-          onChange={(e) => setTelefono(e.target.value)}
-          required
-          placeholder="+54 11 1234 5678"
-        />
+        <Label htmlFor="intencion">Intención del Contacto</Label>
+        <select
+          id="intencion"
+          value={intencion}
+          onChange={(e) => setIntencion(e.target.value as IntencionContacto)}
+          className="w-full rounded-md border border-gray-300 px-3 py-2 outline-none focus:border-blue-500"
+        >
+          <option value="ninguna">Sin intención específica</option>
+          <option value="vender">Quiere vender un vehículo</option>
+          <option value="comprar">Quiere comprar un vehículo</option>
+          <option value="buscando">Está buscando un vehículo</option>
+        </select>
       </div>
       <DialogFooter className="mt-4">
         <Button type="button" variant="outline" onClick={onClose}>

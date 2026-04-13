@@ -292,6 +292,7 @@ export function searchAll(query: string): {
 
   const cars = getAvailableCars().filter(
     (c) =>
+      c.patente.toLowerCase().includes(lowerQuery) ||
       c.fabricante.toLowerCase().includes(lowerQuery) ||
       c.modelo.toLowerCase().includes(lowerQuery) ||
       c.color.toLowerCase().includes(lowerQuery),
