@@ -1,3 +1,4 @@
+<<<<<<< Updated upstream
 import { PaymentsOverview } from "@/components/Charts/payments-overview";
 import { UsedDevices } from "@/components/Charts/used-devices";
 import { WeeksProfit } from "@/components/Charts/weeks-profit";
@@ -60,3 +61,18 @@ export default async function Home({ searchParams }: PropsType) {
     </>
   );
 }
+=======
+import { getCurrentUser } from "@/utils/storage";
+import { redirect } from "next/navigation";
+import DashboardContent from "./_components/dashboard-content";
+
+export default function Home() {
+  const user = getCurrentUser();
+  
+  if (!user) {
+    redirect("/login");
+  }
+  
+  return <DashboardContent />;
+}
+>>>>>>> Stashed changes

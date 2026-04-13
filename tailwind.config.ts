@@ -6,6 +6,7 @@ const config: Config = {
   darkMode: ["class"],
   theme: {
     extend: {
+<<<<<<< Updated upstream
       fontFamily: {
         sans: ['"Satoshi"', ...defaultTheme.fontFamily.sans],
       },
@@ -19,6 +20,45 @@ const config: Config = {
         transparent: "transparent",
         white: "#FFFFFF",
         primary: "#5750F1",
+=======
+      colors: {
+        border: "hsl(var(--border))",
+        input: "hsl(var(--input))",
+        ring: "hsl(var(--ring))",
+        background: "hsl(var(--background))",
+        foreground: "hsl(var(--foreground))",
+        primary: {
+          DEFAULT: "hsl(var(--primary))",
+          foreground: "hsl(var(--primary-foreground))",
+        },
+        secondary: {
+          DEFAULT: "hsl(var(--secondary))",
+          foreground: "hsl(var(--secondary-foreground))",
+        },
+        destructive: {
+          DEFAULT: "hsl(var(--destructive))",
+          foreground: "hsl(var(--destructive-foreground))",
+        },
+        muted: {
+          DEFAULT: "hsl(var(--muted))",
+          foreground: "hsl(var(--muted-foreground))",
+        },
+        accent: {
+          DEFAULT: "hsl(var(--accent))",
+          foreground: "hsl(var(--accent-foreground))",
+        },
+        popover: {
+          DEFAULT: "hsl(var(--popover))",
+          foreground: "hsl(var(--popover-foreground))",
+        },
+        card: {
+          DEFAULT: "hsl(var(--card))",
+          foreground: "hsl(var(--card-foreground))",
+        },
+        current: "currentColor",
+        transparent: "transparent",
+        white: "#FFFFFF",
+>>>>>>> Stashed changes
         stroke: "#E6EBF1",
         "stroke-dark": "#27303E",
         dark: {
@@ -95,6 +135,22 @@ const config: Config = {
           },
         },
       },
+<<<<<<< Updated upstream
+=======
+      borderRadius: {
+        lg: "var(--radius)",
+        md: "calc(var(--radius) - 2px)",
+        sm: "calc(var(--radius) - 4px)",
+      },
+      fontFamily: {
+        sans: ['"Satoshi"', ...defaultTheme.fontFamily.sans],
+      },
+      screens: {
+        "2xsm": "375px",
+        xsm: "425px",
+        "3xl": "2000px",
+      },
+>>>>>>> Stashed changes
       fontSize: {
         "heading-1": ["60px", "72px"],
         "heading-2": ["48px", "58px"],

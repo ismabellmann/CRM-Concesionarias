@@ -2,6 +2,7 @@ import * as Icons from "../icons";
 
 export const NAV_DATA = [
   {
+<<<<<<< Updated upstream
     label: "MAIN MENU",
     items: [
       {
@@ -10,10 +11,21 @@ export const NAV_DATA = [
         items: [
           {
             title: "eCommerce",
+=======
+    label: "MENÚ PRINCIPAL",
+    items: [
+      {
+        title: "Panel",
+        icon: Icons.HomeIcon,
+        items: [
+          {
+            title: "Panel Principal",
+>>>>>>> Stashed changes
             url: "/",
           },
         ],
       },
+<<<<<<< Updated upstream
       {
         title: "Calendar",
         url: "/calendar",
@@ -100,6 +112,8 @@ export const NAV_DATA = [
           },
         ],
       },
+=======
+>>>>>>> Stashed changes
     ],
   },
 ];

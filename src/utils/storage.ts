@@ -1,0 +1,172 @@
+import { Car, Contact, Note, User } from "@/types";
+
+const STORAGE_KEYS = {
+  USER: "currentUser",
+  CARS: "cars",
+  CONTACTS: "contacts",
+  NOTES: "notes",
+};
+
+export function getCurrentUser(): User | null {
+  if (typeof window === "undefined") return null;
+  const user = localStorage.getItem(STORAGE_KEYS.USER);
+  return user ? JSON.parse(user) : null;
+}
+
+export function setCurrentUser(user: User): void {
+  localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
+}
+
+export function clearCurrentUser(): void {
+  localStorage.removeItem(STORAGE_KEYS.USER);
+}
+
+export function getCars(): Car[] {
+  if (typeof window === "undefined") return [];
+  const cars = localStorage.getItem(STORAGE_KEYS.CARS);
+  return cars ? JSON.parse(cars) : [];
+}
+
+export function saveCar(car: Omit<Car, "id_vehiculo" | "fecha_creacion" | "fecha_modificacion">): Car {
+  const cars = getCars();
+  const now = new Date().toISOString();
+  const newCar: Car = {
+    ...car,
+    id_vehiculo: crypto.randomUUID(),
+    fecha_creacion: now,
+    fecha_modificacion: now,
+  };
+  cars.push(newCar);
+  localStorage.setItem(STORAGE_KEYS.CARS, JSON.stringify(cars));
+  return newCar;
+}
+
+export function updateCar(id_vehiculo: string, updates: Partial<Car>): Car | null {
+  const cars = getCars();
+  const index = cars.findIndex((c) => c.id_vehiculo === id_vehiculo);
+  if (index === -1) return null;
+  
+  cars[index] = {
+    ...cars[index],
+    ...updates,
+    fecha_modificacion: new Date().toISOString(),
+  };
+  localStorage.setItem(STORAGE_KEYS.CARS, JSON.stringify(cars));
+  return cars[index];
+}
+
+export function deleteCar(id_vehiculo: string): boolean {
+  const cars = getCars();
+  const filtered = cars.filter((c) => c.id_vehiculo !== id_vehiculo);
+  if (filtered.length === cars.length) return false;
+  localStorage.setItem(STORAGE_KEYS.CARS, JSON.stringify(filtered));
+  return true;
+}
+
+export function getContacts(): Contact[] {
+  if (typeof window === "undefined") return [];
+  const contacts = localStorage.getItem(STORAGE_KEYS.CONTACTS);
+  return contacts ? JSON.parse(contacts) : [];
+}
+
+export function saveContact(contact: Omit<Contact, "id" | "fecha_creacion" | "fecha_modificacion">): Contact {
+  const contacts = getContacts();
+  const now = new Date().toISOString();
+  const newContact: Contact = {
+    ...contact,
+    id: crypto.randomUUID(),
+    fecha_creacion: now,
+    fecha_modificacion: now,
+  };
+  contacts.push(newContact);
+  localStorage.setItem(STORAGE_KEYS.CONTACTS, JSON.stringify(contacts));
+  return newContact;
+}
+
+export function updateContact(id: string, updates: Partial<Contact>): Contact | null {
+  const contacts = getContacts();
+  const index = contacts.findIndex((c) => c.id === id);
+  if (index === -1) return null;
+  
+  contacts[index] = {
+    ...contacts[index],
+    ...updates,
+    fecha_modificacion: new Date().toISOString(),
+  };
+  localStorage.setItem(STORAGE_KEYS.CONTACTS, JSON.stringify(contacts));
+  return contacts[index];
+}
+
+export function deleteContact(id: string): boolean {
+  const contacts = getContacts();
+  const filtered = contacts.filter((c) => c.id !== id);
+  if (filtered.length === contacts.length) return false;
+  localStorage.setItem(STORAGE_KEYS.CONTACTS, JSON.stringify(filtered));
+  return true;
+}
+
+export function getNotes(): Note[] {
+  if (typeof window === "undefined") return [];
+  const notes = localStorage.getItem(STORAGE_KEYS.NOTES);
+  return notes ? JSON.parse(notes) : [];
+}
+
+export function saveNote(note: Omit<Note, "id" | "fecha_creacion" | "fecha_modificacion">): Note {
+  const notes = getNotes();
+  const now = new Date().toISOString();
+  const newNote: Note = {
+    ...note,
+    id: crypto.randomUUID(),
+    fecha_creacion: now,
+    fecha_modificacion: now,
+  };
+  notes.push(newNote);
+  localStorage.setItem(STORAGE_KEYS.NOTES, JSON.stringify(notes));
+  return newNote;
+}
+
+export function updateNote(id: string, updates: Partial<Note>): Note | null {
+  const notes = getNotes();
+  const index = notes.findIndex((n) => n.id === id);
+  if (index === -1) return null;
+  
+  notes[index] = {
+    ...notes[index],
+    ...updates,
+    fecha_modificacion: new Date().toISOString(),
+  };
+  localStorage.setItem(STORAGE_KEYS.NOTES, JSON.stringify(notes));
+  return notes[index];
+}
+
+export function deleteNote(id: string): boolean {
+  const notes = getNotes();
+  const filtered = notes.filter((n) => n.id !== id);
+  if (filtered.length === notes.length) return false;
+  localStorage.setItem(STORAGE_KEYS.NOTES, JSON.stringify(filtered));
+  return true;
+}
+
+export function searchAll(query: string): { cars: Car[]; contacts: Contact[]; notes: Note[] } {
+  const lowerQuery = query.toLowerCase();
+  
+  const cars = getCars().filter(
+    (c) =>
+      c.fabricante.toLowerCase().includes(lowerQuery) ||
+      c.modelo.toLowerCase().includes(lowerQuery) ||
+      c.color.toLowerCase().includes(lowerQuery)
+  );
+  
+  const contacts = getContacts().filter(
+    (c) =>
+      c.nombre_completo.toLowerCase().includes(lowerQuery) ||
+      c.email.toLowerCase().includes(lowerQuery) ||
+      c.telefono.includes(query)
+  );
+  
+  const notes = getNotes().filter((n) =>
+    n.contenido.toLowerCase().includes(lowerQuery)
+  );
+  
+  return { cars, contacts, notes };
+}

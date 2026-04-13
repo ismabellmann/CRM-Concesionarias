@@ -14,16 +14,27 @@ import { Providers } from "./providers";
 
 export const metadata: Metadata = {
   title: {
+<<<<<<< Updated upstream
     template: "%s | NextAdmin - Next.js Dashboard Kit",
     default: "NextAdmin - Next.js Dashboard Kit",
   },
   description:
     "Next.js admin dashboard toolkit with 200+ templates, UI components, and integrations for fast dashboard development.",
+=======
+    template: "%s | Concesionaria Dashboard",
+    default: "Concesionaria Dashboard",
+  },
+  description: "Panel de gestión para concesionaria de vehículos",
+>>>>>>> Stashed changes
 };
 
 export default function RootLayout({ children }: PropsWithChildren) {
   return (
+<<<<<<< Updated upstream
     <html lang="en" suppressHydrationWarning>
+=======
+    <html lang="es" suppressHydrationWarning>
+>>>>>>> Stashed changes
       <body>
         <Providers>
           <NextTopLoader color="#5750F1" showSpinner={false} />
