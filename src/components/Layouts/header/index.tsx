@@ -1,19 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { SearchIcon } from "@/assets/icons";
-import Image from "next/image";
-import Link from "next/link";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useSidebarContext } from "../sidebar/sidebar-context";
-import { MenuIcon } from "./icons";
-import { Notification } from "./notification";
-import { ThemeToggleSwitch } from "./theme-toggle";
-import { UserInfo } from "./user-info";
 import { getCurrentUser, clearCurrentUser, searchAll } from "@/utils/storage";
+import { UserInfo } from "./user-info";
 
 export function Header() {
-  const { toggleSidebar, isMobile } = useSidebarContext();
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<{
     cars: number;
@@ -47,85 +39,54 @@ export function Header() {
   const user = getCurrentUser();
 
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between border-b border-stroke bg-white px-4 py-5 shadow-1 dark:border-stroke-dark dark:bg-gray-dark md:px-5 2xl:px-10">
-      <button
-        onClick={toggleSidebar}
-        className="rounded-lg border px-1.5 py-1 dark:border-stroke-dark dark:bg-[#020D1A] hover:dark:bg-[#FFFFFF1A] lg:hidden"
-      >
-        <MenuIcon />
-        <span className="sr-only">Toggle Sidebar</span>
-      </button>
-
-      {isMobile && (
-        <Link href={"/"} className="ml-2 max-[430px]:hidden min-[375px]:ml-4">
-          <Image
-            src={"/images/logo/logo-icon.svg"}
-            width={32}
-            height={32}
-            alt=""
-            role="presentation"
-          />
-        </Link>
-      )}
-
-      <div className="max-xl:hidden">
-        <h1 className="mb-0.5 text-heading-5 font-bold text-dark dark:text-white">
-          Dashboard
+    <header className="flex h-12 items-center justify-between border-b border-gray-200 bg-white px-4 dark:border-gray-700 dark:bg-gray-dark">
+      <div className="flex items-center gap-4">
+        <h1 className="text-lg font-semibold text-gray-900 dark:text-white">
+          Panel de Control
         </h1>
-        <p className="font-medium">Concesionaria</p>
       </div>
 
-      <div className="flex flex-1 items-center justify-end gap-2 min-[375px]:gap-4">
-        <div className="relative w-full max-w-[300px]">
+      <div className="flex flex-1 items-center justify-end gap-3">
+        <div className="relative w-64">
           <input
             type="search"
-            placeholder="Buscar autos, contactos, notas..."
+            placeholder="Buscar..."
             value={searchQuery}
             onChange={(e) => handleSearch(e.target.value)}
             onBlur={() => setTimeout(() => setShowResults(false), 200)}
-            className="flex w-full items-center gap-3.5 rounded-full border bg-gray-2 py-3 pl-[53px] pr-5 outline-none transition-colors focus-visible:border-primary dark:border-dark-3 dark:bg-dark-2 dark:hover:border-dark-4 dark:hover:bg-dark-3 dark:hover:text-dark-6 dark:focus-visible:border-primary"
+            className="h-8 w-full rounded-md border border-gray-300 bg-gray-50 px-3 text-sm outline-none focus:border-blue-500 dark:border-gray-600 dark:bg-gray-800"
           />
 
-          <SearchIcon className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 max-[1015px]:size-5" />
-
           {showResults && searchResults && (
-            <div className="absolute top-full mt-2 w-full rounded-lg border bg-white shadow-lg dark:border-gray-700 dark:bg-gray-dark">
-              <div className="p-3">
-                <p className="mb-2 text-sm font-medium text-gray-500">
-                  Resultados:
-                </p>
-                <div className="space-y-1">
-                  <div className="flex justify-between rounded bg-gray-50 px-3 py-2 dark:bg-gray-800">
-                    <span className="text-sm text-gray-700 dark:text-gray-300">
-                      Vehículos
-                    </span>
-                    <span className="font-medium text-blue-600">
-                      {searchResults.cars}
-                    </span>
-                  </div>
-                  <div className="flex justify-between rounded bg-gray-50 px-3 py-2 dark:bg-gray-800">
-                    <span className="text-sm text-gray-700 dark:text-gray-300">
-                      Contactos
-                    </span>
-                    <span className="font-medium text-green-600">
-                      {searchResults.contacts}
-                    </span>
-                  </div>
-                  <div className="flex justify-between rounded bg-gray-50 px-3 py-2 dark:bg-gray-800">
-                    <span className="text-sm text-gray-700 dark:text-gray-300">
-                      Notas
-                    </span>
-                    <span className="font-medium text-purple-600">
-                      {searchResults.notes}
-                    </span>
-                  </div>
-                </div>
+            <div className="absolute right-0 top-full mt-1 w-48 rounded-md border bg-white py-2 shadow-lg dark:border-gray-700 dark:bg-gray-dark">
+              <div className="px-3 py-1 text-xs font-medium text-gray-500">
+                Resultados:
+              </div>
+              <div className="flex justify-between px-3 py-1 text-sm">
+                <span className="text-gray-600 dark:text-gray-300">
+                  Vehículos
+                </span>
+                <span className="font-medium text-blue-600">
+                  {searchResults.cars}
+                </span>
+              </div>
+              <div className="flex justify-between px-3 py-1 text-sm">
+                <span className="text-gray-600 dark:text-gray-300">
+                  Contactos
+                </span>
+                <span className="font-medium text-green-600">
+                  {searchResults.contacts}
+                </span>
+              </div>
+              <div className="flex justify-between px-3 py-1 text-sm">
+                <span className="text-gray-600 dark:text-gray-300">Notas</span>
+                <span className="font-medium text-purple-600">
+                  {searchResults.notes}
+                </span>
               </div>
             </div>
           )}
         </div>
-
-        <ThemeToggleSwitch />
 
         <div className="shrink-0">
           <UserInfo

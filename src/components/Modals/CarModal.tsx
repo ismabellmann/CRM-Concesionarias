@@ -1,7 +1,12 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { saveCar, getContacts, getCurrentUser, updateCar } from "@/utils/storage";
+import {
+  saveCar,
+  getContacts,
+  getCurrentUser,
+  updateCar,
+} from "@/utils/storage";
 import { Contact, Car } from "@/types";
 
 interface CarModalProps {
@@ -16,7 +21,9 @@ export function CarModal({ isOpen, onClose, car }: CarModalProps) {
   const [anio, setAnio] = useState("");
   const [color, setColor] = useState("");
   const [kilometros, setKilometros] = useState("");
-  const [tipoCaja, setTipoCaja] = useState<"manual" | "automatico">("automatico");
+  const [tipoCaja, setTipoCaja] = useState<"manual" | "automatico">(
+    "automatico",
+  );
   const [precioRevista, setPrecioRevista] = useState("");
   const [precioVidriera, setPrecioVidriera] = useState("");
   const [idContacto, setIdContacto] = useState("");
@@ -78,10 +85,11 @@ export function CarModal({ isOpen, onClose, car }: CarModalProps) {
         anio: parseInt(anio),
         color,
         kilometros,
-        tipo_caja: tipoCaja,
+        tipo_caja: tipoCaja as "manual" | "automatico",
         precio_revista: precioRevista,
         precio_vidriera: precioVidriera,
         id_contacto: idContacto || undefined,
+        imagenes: [],
       });
     }
 
@@ -102,8 +110,18 @@ export function CarModal({ isOpen, onClose, car }: CarModalProps) {
             onClick={onClose}
             className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
           >
-            <svg className="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            <svg
+              className="size-5"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M6 18L18 6M6 6l12 12"
+              />
             </svg>
           </button>
         </div>
@@ -111,7 +129,9 @@ export function CarModal({ isOpen, onClose, car }: CarModalProps) {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Fabricante</label>
+              <label className="mb-1 block text-sm font-medium text-gray-700">
+                Fabricante
+              </label>
               <input
                 type="text"
                 value={fabricante}
@@ -122,7 +142,9 @@ export function CarModal({ isOpen, onClose, car }: CarModalProps) {
               />
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Modelo</label>
+              <label className="mb-1 block text-sm font-medium text-gray-700">
+                Modelo
+              </label>
               <input
                 type="text"
                 value={modelo}
@@ -136,7 +158,9 @@ export function CarModal({ isOpen, onClose, car }: CarModalProps) {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Año</label>
+              <label className="mb-1 block text-sm font-medium text-gray-700">
+                Año
+              </label>
               <input
                 type="number"
                 value={anio}
@@ -147,7 +171,9 @@ export function CarModal({ isOpen, onClose, car }: CarModalProps) {
               />
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Color</label>
+              <label className="mb-1 block text-sm font-medium text-gray-700">
+                Color
+              </label>
               <input
                 type="text"
                 value={color}
@@ -161,7 +187,9 @@ export function CarModal({ isOpen, onClose, car }: CarModalProps) {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Kilómetros</label>
+              <label className="mb-1 block text-sm font-medium text-gray-700">
+                Kilómetros
+              </label>
               <input
                 type="text"
                 value={kilometros}
@@ -172,10 +200,14 @@ export function CarModal({ isOpen, onClose, car }: CarModalProps) {
               />
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Tipo de Caja</label>
+              <label className="mb-1 block text-sm font-medium text-gray-700">
+                Tipo de Caja
+              </label>
               <select
                 value={tipoCaja}
-                onChange={(e) => setTipoCaja(e.target.value as "manual" | "automatico")}
+                onChange={(e) =>
+                  setTipoCaja(e.target.value as "manual" | "automatico")
+                }
                 className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500"
               >
                 <option value="automatico">Automático</option>
@@ -186,7 +218,9 @@ export function CarModal({ isOpen, onClose, car }: CarModalProps) {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Precio Revista</label>
+              <label className="mb-1 block text-sm font-medium text-gray-700">
+                Precio Revista
+              </label>
               <input
                 type="text"
                 value={precioRevista}
@@ -197,7 +231,9 @@ export function CarModal({ isOpen, onClose, car }: CarModalProps) {
               />
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Precio Vidriera</label>
+              <label className="mb-1 block text-sm font-medium text-gray-700">
+                Precio Vidriera
+              </label>
               <input
                 type="text"
                 value={precioVidriera}
@@ -210,7 +246,9 @@ export function CarModal({ isOpen, onClose, car }: CarModalProps) {
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700">Propietario (Contacto)</label>
+            <label className="mb-1 block text-sm font-medium text-gray-700">
+              Propietario (Contacto)
+            </label>
             <select
               value={idContacto}
               onChange={(e) => setIdContacto(e.target.value)}

@@ -9,7 +9,7 @@ import {
 import { cn } from "@/lib/utils";
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { LogOutIcon, SettingsIcon, UserIcon } from "./icons";
 
 interface UserInfoProps {
@@ -19,29 +19,41 @@ interface UserInfoProps {
 
 export function UserInfo({ onLogout, userName }: UserInfoProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const [displayName, setDisplayName] = useState("Usuario");
+
+  useEffect(() => {
+    setMounted(true);
+    setDisplayName(userName || "Usuario");
+  }, [userName]);
 
   const USER = {
-    name: userName || "Usuario",
+    name: displayName,
     email: "admin@concesionaria.com",
-    img: "/images/user/user-03.png",
+    img: `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=5750F1&color=fff&size=128&bold=true`,
   };
 
   return (
     <Dropdown isOpen={isOpen} setIsOpen={setIsOpen}>
       <DropdownTrigger className="rounded align-middle outline-none ring-primary ring-offset-2 focus-visible:ring-1 dark:ring-offset-gray-dark">
-        <span className="sr-only">My Account</span>
+        <span className="sr-only">Mi Cuenta</span>
 
         <figure className="flex items-center gap-3">
-          <Image
-            src={USER.img}
-            className="size-12"
-            alt={`Avatar of ${USER.name}`}
-            role="presentation"
-            width={200}
-            height={200}
-          />
-          <figcaption className="flex items-center gap-1 font-medium text-dark dark:text-dark-6 max-[1024px]:sr-only">
-            <span>{USER.name}</span>
+          {mounted ? (
+            <Image
+              src={USER.img}
+              className="size-8 rounded-full"
+              alt={`Avatar de ${USER.name}`}
+              role="presentation"
+              width={32}
+              height={32}
+              unoptimized
+            />
+          ) : (
+            <div className="size-8 rounded-full bg-gray-300" />
+          )}
+          <figcaption className="hidden items-center gap-1 text-sm font-medium text-gray-700 dark:text-gray-300 sm:flex">
+            <span>{mounted ? USER.name : "..."}</span>
 
             <ChevronUpIcon
               aria-hidden
@@ -56,69 +68,46 @@ export function UserInfo({ onLogout, userName }: UserInfoProps) {
       </DropdownTrigger>
 
       <DropdownContent
-        className="border border-stroke bg-white shadow-md dark:border-dark-3 dark:bg-gray-dark min-[230px]:min-w-[17.5rem]"
+        className="min-w-[200px] border border-gray-200 bg-white shadow-md dark:border-gray-700 dark:bg-gray-dark"
         align="end"
       >
-        <h2 className="sr-only">User information</h2>
+        <h2 className="sr-only">Información del usuario</h2>
 
-        <figure className="flex items-center gap-2.5 px-5 py-3.5">
-          <Image
-            src={USER.img}
-            className="size-12"
-            alt={`Avatar for ${USER.name}`}
-            role="presentation"
-            width={200}
-            height={200}
-          />
+        <div className="flex items-center gap-3 px-4 py-3">
+          {mounted ? (
+            <Image
+              src={USER.img}
+              className="size-10 rounded-full"
+              alt={`Avatar de ${USER.name}`}
+              role="presentation"
+              width={40}
+              height={40}
+              unoptimized
+            />
+          ) : (
+            <div className="size-10 rounded-full bg-gray-300" />
+          )}
 
-          <figcaption className="space-y-1 text-base font-medium">
-            <div className="mb-2 leading-none text-dark dark:text-white">
-              {USER.name}
+          <div className="text-sm">
+            <div className="font-medium text-gray-900 dark:text-white">
+              {mounted ? USER.name : "..."}
             </div>
-
-            <div className="leading-none text-gray-6">{USER.email}</div>
-          </figcaption>
-        </figure>
-
-        <hr className="border-[#E8E8E8] dark:border-dark-3" />
-
-        <div className="p-2 text-base text-[#4B5563] dark:text-dark-6 [&>*]:cursor-pointer">
-          <Link
-            href={"/profile"}
-            onClick={() => setIsOpen(false)}
-            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[9px] hover:bg-gray-2 hover:text-dark dark:hover:bg-dark-3 dark:hover:text-white"
-          >
-            <UserIcon />
-
-            <span className="mr-auto text-base font-medium">View profile</span>
-          </Link>
-
-          <Link
-            href={"/pages/settings"}
-            onClick={() => setIsOpen(false)}
-            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[9px] hover:bg-gray-2 hover:text-dark dark:hover:bg-dark-3 dark:hover:text-white"
-          >
-            <SettingsIcon />
-
-            <span className="mr-auto text-base font-medium">
-              Account Settings
-            </span>
-          </Link>
+            <div className="text-gray-500 dark:text-gray-400">{USER.email}</div>
+          </div>
         </div>
 
-        <hr className="border-[#E8E8E8] dark:border-dark-3" />
+        <hr className="border-gray-200 dark:border-gray-700" />
 
-        <div className="p-2 text-base text-[#4B5563] dark:text-dark-6">
+        <div className="p-2">
           <button
-            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[9px] hover:bg-gray-2 hover:text-dark dark:hover:bg-dark-3 dark:hover:text-white"
+            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800"
             onClick={() => {
               setIsOpen(false);
               onLogout?.();
             }}
           >
-            <LogOutIcon />
-
-            <span className="text-base font-medium">Cerrar Sesión</span>
+            <LogOutIcon className="size-4" />
+            <span>Cerrar Sesión</span>
           </button>
         </div>
       </DropdownContent>

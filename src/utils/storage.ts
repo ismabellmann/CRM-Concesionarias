@@ -1,11 +1,30 @@
-import { Car, Contact, Note, User } from "@/types";
+import {
+  Car,
+  Contact,
+  Note,
+  User,
+  Transaccion,
+  TipoTransaccion,
+} from "@/types";
 
 const STORAGE_KEYS = {
   USER: "currentUser",
   CARS: "cars",
   CONTACTS: "contacts",
   NOTES: "notes",
+  TRANSACCIONES: "transacciones",
 };
+
+export function generateUUID(): string {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+    const r = (Math.random() * 16) | 0;
+    const v = c === "x" ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
 
 export function getCurrentUser(): User | null {
   if (typeof window === "undefined") return null;
@@ -27,12 +46,36 @@ export function getCars(): Car[] {
   return cars ? JSON.parse(cars) : [];
 }
 
-export function saveCar(car: Omit<Car, "id_vehiculo" | "fecha_creacion" | "fecha_modificacion">): Car {
+export function getAvailableCars(): Car[] {
+  return getCars().filter((c) => c.estado === "disponible");
+}
+
+export function getSoldCars(): Car[] {
+  return getCars().filter((c) => c.estado === "vendido");
+}
+
+export function getReturnedCars(): Car[] {
+  return getCars().filter((c) => c.estado === "devuelto");
+}
+
+export function saveCar(
+  car: Omit<
+    Car,
+    | "id_vehiculo"
+    | "fecha_creacion"
+    | "fecha_modificacion"
+    | "estado"
+    | "disponible"
+  >,
+): Car {
   const cars = getCars();
   const now = new Date().toISOString();
   const newCar: Car = {
     ...car,
-    id_vehiculo: crypto.randomUUID(),
+    id_vehiculo: generateUUID(),
+    estado: "disponible",
+    disponible: 0,
+    imagenes: [],
     fecha_creacion: now,
     fecha_modificacion: now,
   };
@@ -41,11 +84,14 @@ export function saveCar(car: Omit<Car, "id_vehiculo" | "fecha_creacion" | "fecha
   return newCar;
 }
 
-export function updateCar(id_vehiculo: string, updates: Partial<Car>): Car | null {
+export function updateCar(
+  id_vehiculo: string,
+  updates: Partial<Car>,
+): Car | null {
   const cars = getCars();
   const index = cars.findIndex((c) => c.id_vehiculo === id_vehiculo);
   if (index === -1) return null;
-  
+
   cars[index] = {
     ...cars[index],
     ...updates,
@@ -69,12 +115,14 @@ export function getContacts(): Contact[] {
   return contacts ? JSON.parse(contacts) : [];
 }
 
-export function saveContact(contact: Omit<Contact, "id" | "fecha_creacion" | "fecha_modificacion">): Contact {
+export function saveContact(
+  contact: Omit<Contact, "id" | "fecha_creacion" | "fecha_modificacion">,
+): Contact {
   const contacts = getContacts();
   const now = new Date().toISOString();
   const newContact: Contact = {
     ...contact,
-    id: crypto.randomUUID(),
+    id: generateUUID(),
     fecha_creacion: now,
     fecha_modificacion: now,
   };
@@ -83,11 +131,14 @@ export function saveContact(contact: Omit<Contact, "id" | "fecha_creacion" | "fe
   return newContact;
 }
 
-export function updateContact(id: string, updates: Partial<Contact>): Contact | null {
+export function updateContact(
+  id: string,
+  updates: Partial<Contact>,
+): Contact | null {
   const contacts = getContacts();
   const index = contacts.findIndex((c) => c.id === id);
   if (index === -1) return null;
-  
+
   contacts[index] = {
     ...contacts[index],
     ...updates,
@@ -111,12 +162,18 @@ export function getNotes(): Note[] {
   return notes ? JSON.parse(notes) : [];
 }
 
-export function saveNote(note: Omit<Note, "id" | "fecha_creacion" | "fecha_modificacion">): Note {
+export function getVisibleNotes(): Note[] {
+  return getNotes().filter((n) => !n.oculta);
+}
+
+export function saveNote(
+  note: Omit<Note, "id" | "fecha_creacion" | "fecha_modificacion" | "oculta">,
+): Note {
   const notes = getNotes();
   const now = new Date().toISOString();
   const newNote: Note = {
     ...note,
-    id: crypto.randomUUID(),
+    id: generateUUID(),
     fecha_creacion: now,
     fecha_modificacion: now,
   };
@@ -129,7 +186,7 @@ export function updateNote(id: string, updates: Partial<Note>): Note | null {
   const notes = getNotes();
   const index = notes.findIndex((n) => n.id === id);
   if (index === -1) return null;
-  
+
   notes[index] = {
     ...notes[index],
     ...updates,
@@ -147,26 +204,109 @@ export function deleteNote(id: string): boolean {
   return true;
 }
 
-export function searchAll(query: string): { cars: Car[]; contacts: Contact[]; notes: Note[] } {
+export function getTransacciones(): Transaccion[] {
+  if (typeof window === "undefined") return [];
+  const transacciones = localStorage.getItem(STORAGE_KEYS.TRANSACCIONES);
+  return transacciones ? JSON.parse(transacciones) : [];
+}
+
+export function saveTransaccion(
+  transaccion: Omit<Transaccion, "id" | "fecha_creacion">,
+): Transaccion {
+  const transacciones = getTransacciones();
+  const now = new Date().toISOString();
+  const newTransaccion: Transaccion = {
+    ...transaccion,
+    id: generateUUID(),
+    fecha_creacion: now,
+  };
+  transacciones.push(newTransaccion);
+  localStorage.setItem(
+    STORAGE_KEYS.TRANSACCIONES,
+    JSON.stringify(transacciones),
+  );
+  return newTransaccion;
+}
+
+export function venderCarro(
+  id_vehiculo: string,
+  id_contacto?: string,
+  notas?: string,
+): Car | null {
+  const user = getCurrentUser();
+  if (!user) return null;
+
+  updateNoteByVehicle(id_vehiculo, { oculta: true });
+
+  saveTransaccion({
+    id_vehiculo,
+    id_usuario: user.id,
+    id_contacto,
+    tipo: "venta",
+    notas,
+  });
+
+  return updateCar(id_vehiculo, { estado: "vendido", disponible: 1 });
+}
+
+export function devolverCarro(id_vehiculo: string, notas?: string): Car | null {
+  const user = getCurrentUser();
+  if (!user) return null;
+
+  saveTransaccion({
+    id_vehiculo,
+    id_usuario: user.id,
+    tipo: "devolucion",
+    notas,
+  });
+
+  return updateCar(id_vehiculo, { estado: "devuelto", disponible: 2 });
+}
+
+export function updateNoteByVehicle(
+  id_vehiculo: string,
+  updates: Partial<Note>,
+): void {
+  const notes = getNotes();
+  const updatedNotes = notes.map((n) => {
+    if (n.id_vehiculo === id_vehiculo) {
+      return { ...n, ...updates, fecha_modificacion: new Date().toISOString() };
+    }
+    return n;
+  });
+  localStorage.setItem(STORAGE_KEYS.NOTES, JSON.stringify(updatedNotes));
+}
+
+export function getTransaccionesPorVehiculo(
+  id_vehiculo: string,
+): Transaccion[] {
+  return getTransacciones().filter((t) => t.id_vehiculo === id_vehiculo);
+}
+
+export function searchAll(query: string): {
+  cars: Car[];
+  contacts: Contact[];
+  notes: Note[];
+} {
   const lowerQuery = query.toLowerCase();
-  
-  const cars = getCars().filter(
+
+  const cars = getAvailableCars().filter(
     (c) =>
       c.fabricante.toLowerCase().includes(lowerQuery) ||
       c.modelo.toLowerCase().includes(lowerQuery) ||
-      c.color.toLowerCase().includes(lowerQuery)
+      c.color.toLowerCase().includes(lowerQuery),
   );
-  
+
   const contacts = getContacts().filter(
     (c) =>
       c.nombre_completo.toLowerCase().includes(lowerQuery) ||
       c.email.toLowerCase().includes(lowerQuery) ||
-      c.telefono.includes(query)
+      c.telefono.includes(query),
   );
-  
-  const notes = getNotes().filter((n) =>
-    n.contenido.toLowerCase().includes(lowerQuery)
+
+  const notes = getVisibleNotes().filter((n) =>
+    n.contenido.toLowerCase().includes(lowerQuery),
   );
-  
+
   return { cars, contacts, notes };
 }
