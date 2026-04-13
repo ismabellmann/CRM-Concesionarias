@@ -3,8 +3,6 @@
 @tailwind utilities;
 
 @layer base {
-<<<<<<< Updated upstream
-=======
   :root {
     --background: 0 0% 100%;
     --foreground: 222.2 84% 4.9%;
@@ -50,7 +48,6 @@
     --ring: 224.3 76.3% 48%;
   }
 
->>>>>>> Stashed changes
   body {
     @apply bg-gray-2 text-dark-5 dark:bg-[#020D1A] dark:text-dark-6;
   }
@@ -67,11 +64,7 @@
     scrollbar-width: none; /* Firefox */
   }
 
-<<<<<<< Updated upstream
-   .custom-scrollbar {
-=======
   .custom-scrollbar {
->>>>>>> Stashed changes
     @apply overflow-auto;
   }
 
@@ -87,10 +80,6 @@
     @apply relative flex-1 rounded-full bg-neutral-200/40 dark:bg-stroke-dark;
   }
 
-<<<<<<< Updated upstream
-  
-=======
->>>>>>> Stashed changes
   .chat-height {
     @apply h-[calc(100vh_-_8.125rem)] lg:h-[calc(100vh_-_5.625rem)];
   }

@@ -12,14 +12,6 @@ import Link from "next/link";
 import { useState } from "react";
 import { LogOutIcon, SettingsIcon, UserIcon } from "./icons";
 
-<<<<<<< Updated upstream
-export function UserInfo() {
-  const [isOpen, setIsOpen] = useState(false);
-
-  const USER = {
-    name: "John Smith",
-    email: "johnson@nextadmin.com",
-=======
 interface UserInfoProps {
   onLogout?: () => void;
   userName?: string;
@@ -31,7 +23,6 @@ export function UserInfo({ onLogout, userName }: UserInfoProps) {
   const USER = {
     name: userName || "Usuario",
     email: "admin@concesionaria.com",
->>>>>>> Stashed changes
     img: "/images/user/user-03.png",
   };
 
@@ -120,13 +111,6 @@ export function UserInfo({ onLogout, userName }: UserInfoProps) {
         <div className="p-2 text-base text-[#4B5563] dark:text-dark-6">
           <button
             className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[9px] hover:bg-gray-2 hover:text-dark dark:hover:bg-dark-3 dark:hover:text-white"
-<<<<<<< Updated upstream
-            onClick={() => setIsOpen(false)}
-          >
-            <LogOutIcon />
-
-            <span className="text-base font-medium">Log out</span>
-=======
             onClick={() => {
               setIsOpen(false);
               onLogout?.();
@@ -135,7 +119,6 @@ export function UserInfo({ onLogout, userName }: UserInfoProps) {
             <LogOutIcon />
 
             <span className="text-base font-medium">Cerrar Sesión</span>
->>>>>>> Stashed changes
           </button>
         </div>
       </DropdownContent>

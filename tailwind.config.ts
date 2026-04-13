@@ -6,21 +6,6 @@ const config: Config = {
   darkMode: ["class"],
   theme: {
     extend: {
-<<<<<<< Updated upstream
-      fontFamily: {
-        sans: ['"Satoshi"', ...defaultTheme.fontFamily.sans],
-      },
-      screens: {
-        "2xsm": "375px",
-        xsm: "425px",
-        "3xl": "2000px",
-      },
-      colors: {
-        current: "currentColor",
-        transparent: "transparent",
-        white: "#FFFFFF",
-        primary: "#5750F1",
-=======
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
@@ -58,7 +43,6 @@ const config: Config = {
         current: "currentColor",
         transparent: "transparent",
         white: "#FFFFFF",
->>>>>>> Stashed changes
         stroke: "#E6EBF1",
         "stroke-dark": "#27303E",
         dark: {
@@ -135,8 +119,6 @@ const config: Config = {
           },
         },
       },
-<<<<<<< Updated upstream
-=======
       borderRadius: {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
@@ -150,7 +132,6 @@ const config: Config = {
         xsm: "425px",
         "3xl": "2000px",
       },
->>>>>>> Stashed changes
       fontSize: {
         "heading-1": ["60px", "72px"],
         "heading-2": ["48px", "58px"],
