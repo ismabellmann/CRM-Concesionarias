@@ -81,6 +81,11 @@ export default function DashboardContent() {
     preselectedCarId?: string;
     preselectedContactId?: string;
   }>({ isOpen: false, type: null, data: null });
+  const [carModalState, setCarModalState] = useState<{
+    isOpen: boolean;
+    car?: Car | null;
+    initialData?: { fechaRecibido?: string };
+  }>({ isOpen: false, car: null });
   const [sellModalOpen, setSellModalOpen] = useState(false);
   const [sellNotes, setSellNotes] = useState("");
   const [returnModalOpen, setReturnModalOpen] = useState(false);
@@ -149,8 +154,10 @@ export default function DashboardContent() {
     filter,
   );
 
-  const openCarModal = (car?: Car | null) =>
-    setModalState({ isOpen: true, type: "car", data: car || null });
+  const openCarModal = (
+    car?: Car | null,
+    initialData?: { fechaRecibido?: string },
+  ) => setCarModalState({ isOpen: true, car: car || null, initialData });
   const openContactModal = (contact?: Contact | null) =>
     setModalState({ isOpen: true, type: "contact", data: contact || null });
   const openNoteModal = (
@@ -167,6 +174,8 @@ export default function DashboardContent() {
     });
   const closeModal = () =>
     setModalState({ isOpen: false, type: null, data: null });
+
+  const closeCarModal = () => setCarModalState({ isOpen: false, car: null });
 
   const handleSellCar = () => {
     if (!selectedCar) return;
@@ -744,6 +753,11 @@ export default function DashboardContent() {
           <ContactForm
             contact={modalState.data as Contact | null}
             onClose={closeModal}
+            onVender={(savedContact) => {
+              closeModal();
+              const today = new Date().toISOString().split("T")[0];
+              openCarModal(null, { fechaRecibido: today });
+            }}
           />
         </DialogContent>
       </Dialog>
@@ -763,6 +777,21 @@ export default function DashboardContent() {
             preselectedContactId={modalState.preselectedContactId}
             preselectedCarId={modalState.preselectedCarId}
             onClose={closeModal}
+          />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={carModalState.isOpen} onOpenChange={closeCarModal}>
+        <DialogContent className="sm:max-w-[500px]" onClose={closeCarModal}>
+          <DialogHeader>
+            <DialogTitle>
+              {carModalState.car ? "Editar Vehículo" : "Agregar Vehículo"}
+            </DialogTitle>
+          </DialogHeader>
+          <CarForm
+            car={carModalState.car as Car | null}
+            onClose={closeCarModal}
+            initialData={carModalState.initialData}
           />
         </DialogContent>
       </Dialog>
@@ -1165,7 +1194,15 @@ export default function DashboardContent() {
   );
 }
 
-function CarForm({ car, onClose }: { car: Car | null; onClose: () => void }) {
+function CarForm({
+  car,
+  onClose,
+  initialData,
+}: {
+  car: Car | null;
+  onClose: () => void;
+  initialData?: { fechaRecibido?: string };
+}) {
   const [patente, setPatente] = useState(car?.patente || "");
   const [fabricante, setFabricante] = useState(car?.fabricante || "");
   const [modelo, setModelo] = useState(car?.modelo || "");
@@ -1180,6 +1217,11 @@ function CarForm({ car, onClose }: { car: Car | null; onClose: () => void }) {
   const [precioCliente, setPrecioCliente] = useState(car?.precio_cliente || "");
   const [precioVidriera, setPrecioVidriera] = useState(
     car?.precio_vidriera || "",
+  );
+  const [fechaRecibido, setFechaRecibido] = useState(
+    car?.fecha_recibido ||
+      initialData?.fechaRecibido ||
+      new Date().toISOString().split("T")[0],
   );
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -1200,6 +1242,7 @@ function CarForm({ car, onClose }: { car: Car | null; onClose: () => void }) {
         precio_info: precioInfo,
         precio_cliente: precioCliente,
         precio_vidriera: precioVidriera,
+        fecha_recibido: fechaRecibido,
       });
     } else {
       saveCar({
@@ -1216,6 +1259,7 @@ function CarForm({ car, onClose }: { car: Car | null; onClose: () => void }) {
         precio_cliente: precioCliente,
         precio_vidriera: precioVidriera,
         imagenes: [],
+        fecha_recibido: fechaRecibido,
       });
     }
     onClose();
@@ -1232,6 +1276,15 @@ function CarForm({ car, onClose }: { car: Car | null; onClose: () => void }) {
           required
           placeholder="ABC 123"
           maxLength={7}
+        />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="fechaRecibido">Fecha de Recibido</Label>
+        <Input
+          id="fechaRecibido"
+          type="date"
+          value={fechaRecibido}
+          onChange={(e) => setFechaRecibido(e.target.value)}
         />
       </div>
       <div className="grid grid-cols-2 gap-4">
@@ -1369,9 +1422,11 @@ function CarForm({ car, onClose }: { car: Car | null; onClose: () => void }) {
 function ContactForm({
   contact,
   onClose,
+  onVender,
 }: {
   contact: Contact | null;
   onClose: () => void;
+  onVender?: (contact: Contact) => void;
 }) {
   const [nombreCompleto, setNombreCompleto] = useState(
     contact?.nombre_completo || "",
@@ -1400,8 +1455,9 @@ function ContactForm({
         fecha_nacimiento: fechaNacimiento,
         intencion,
       });
+      onClose();
     } else {
-      saveContact({
+      const savedContact = saveContact({
         id_usuario: user.id,
         nombre_completo: nombreCompleto,
         email,
@@ -1410,8 +1466,12 @@ function ContactForm({
         fecha_nacimiento: fechaNacimiento,
         intencion: intencion,
       });
+      if (intencion === "vender" && onVender) {
+        onVender(savedContact);
+      } else {
+        onClose();
+      }
     }
-    onClose();
   };
 
   return (

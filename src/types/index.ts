@@ -18,6 +18,7 @@ export interface Car {
   imagenes: string[];
   fecha_creacion: string;
   fecha_modificacion: string;
+  fecha_recibido?: string;
 }
 
 export type CarEstado = "disponible" | "vendido" | "devuelto";

@@ -15,6 +15,9 @@ interface CarModalProps {
   onClose: () => void;
   car?: Car | null;
   onContactCreated?: (contact: Contact) => void;
+  initialData?: {
+    fechaRecibido?: string;
+  };
 }
 
 function Accordion({
@@ -60,6 +63,7 @@ export function CarModal({
   onClose,
   car,
   onContactCreated,
+  initialData,
 }: CarModalProps) {
   const [patente, setPatente] = useState("");
   const [showPatenteModal, setShowPatenteModal] = useState(false);
@@ -85,6 +89,7 @@ export function CarModal({
     email: "",
     telefono: "",
   });
+  const [fechaRecibido, setFechaRecibido] = useState("");
 
   useEffect(() => {
     if (isOpen) {
@@ -102,11 +107,15 @@ export function CarModal({
         setPrecioCliente(car.precio_cliente);
         setPrecioVidriera(car.precio_vidriera);
         setIdContacto(car.id_contacto || "");
+        setFechaRecibido(car.fecha_recibido || "");
       } else {
         resetForm();
+        if (initialData?.fechaRecibido) {
+          setFechaRecibido(initialData.fechaRecibido);
+        }
       }
     }
-  }, [isOpen, car]);
+  }, [isOpen, car, initialData]);
 
   const resetForm = () => {
     setPatente("");
@@ -121,6 +130,7 @@ export function CarModal({
     setPrecioCliente("");
     setPrecioVidriera("");
     setIdContacto("");
+    setFechaRecibido(new Date().toISOString().split("T")[0]);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -142,6 +152,7 @@ export function CarModal({
         precio_cliente: precioCliente,
         precio_vidriera: precioVidriera,
         id_contacto: idContacto || undefined,
+        fecha_recibido: fechaRecibido,
       });
     } else {
       saveCar({
@@ -159,6 +170,7 @@ export function CarModal({
         precio_vidriera: precioVidriera,
         id_contacto: idContacto || undefined,
         imagenes: [],
+        fecha_recibido: fechaRecibido,
       });
     }
 
@@ -231,6 +243,18 @@ export function CarModal({
             >
               {patente || "Ingresar patente"}
             </button>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-sm font-medium text-gray-700">
+              Fecha de Recibido
+            </label>
+            <input
+              type="date"
+              value={fechaRecibido}
+              onChange={(e) => setFechaRecibido(e.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500"
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
