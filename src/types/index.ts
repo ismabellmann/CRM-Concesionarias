@@ -44,11 +44,15 @@ export type IntencionContacto = "ninguna" | "vender" | "comprar" | "buscando";
 
 export type TipoVenta = "directa" | "consignacion";
 
+export type TipoNota = "informativa" | "gasto";
+
 export interface Note {
   id: string;
   id_usuario: string;
   id_contacto?: string;
   id_vehiculo?: string;
+  tipo_nota?: "gasto" | "informativa";
+  monto?: string;
   contenido: string;
   fecha_creacion: string;
   fecha_modificacion: string;
@@ -59,6 +63,9 @@ export interface User {
   id: string;
   email: string;
   name: string;
+  password?: string;
+  dealershipName?: string;
+  dealershipLogo?: string;
 }
 
 export interface Transaccion {

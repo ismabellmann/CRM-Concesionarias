@@ -60,7 +60,10 @@ import {
   Search,
   X,
   Image,
+  TrendingDown,
+  Minus,
 } from "lucide-react";
+import { formatMoney } from "@/lib/format-number";
 import { ImageUploadModal, ImagePreviewModal } from "@/components/image-modal";
 
 type CategoryFilter = "todos" | "vehiculos" | "contactos" | "notas";
@@ -144,6 +147,12 @@ export default function DashboardContent() {
   const availableCars = cars.filter((c) => c.estado === "disponible");
   const soldCars = cars.filter((c) => c.estado === "vendido");
   const returnedCars = cars.filter((c) => c.estado === "devuelto");
+
+  const getCarGastos = (carId: string): number => {
+    return notes
+      .filter((n) => n.id_vehiculo === carId && n.tipo_nota === "gasto")
+      .reduce((sum, n) => sum + (parseFloat(n.monto || "0") || 0), 0);
+  };
 
   console.log(
     "cars:",
@@ -345,10 +354,12 @@ export default function DashboardContent() {
     <div>
       <div className="mb-8">
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-          Panel de Control
+          Inicio
         </h1>
         <p className="text-gray-500 dark:text-gray-400">
-          Bienvenido a tu concessionaria
+          {getCurrentUser()?.dealershipName
+            ? `Bienvenido a ${getCurrentUser()?.dealershipName}`
+            : "Bienvenido a tu concessionaria"}
         </p>
       </div>
 
@@ -536,9 +547,19 @@ export default function DashboardContent() {
                               ? "Automático"
                               : "Manual"}
                           </p>
-                          <p className="mt-1 font-bold text-green-600">
-                            {car.precio_vidriera}
-                          </p>
+                          <div className="mt-1 flex items-center gap-2">
+                            <span className="font-bold text-green-600">
+                              {formatMoney(car.precio_vidriera)}
+                            </span>
+                            {getCarGastos(car.id_vehiculo) > 0 && (
+                              <span className="text-grey-300 flex items-center gap-1 text-sm">
+                                <Minus className="size-3" />
+                                {formatMoney(
+                                  getCarGastos(car.id_vehiculo).toString(),
+                                )}
+                              </span>
+                            )}
+                          </div>
                         </div>
                         {car.imagenes && car.imagenes.length > 0 ? (
                           <div
@@ -681,7 +702,26 @@ export default function DashboardContent() {
               {notes
                 .filter((n) => !n.oculta)
                 .map((note) => (
-                  <Card key={note.id} className="p-4">
+                  <Card
+                    key={note.id}
+                    className={`p-4 ${
+                      note.tipo_nota === "gasto"
+                        ? "border-l-4 border-l-red-500 bg-red-50"
+                        : ""
+                    }`}
+                  >
+                    {note.tipo_nota === "gasto" && (
+                      <div className="mb-2 flex items-center gap-2">
+                        <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
+                          💰 Gasto
+                        </span>
+                        {note.monto && (
+                          <span className="text-lg font-bold text-red-700">
+                            {note.monto}
+                          </span>
+                        )}
+                      </div>
+                    )}
                     <p className="text-gray-700 dark:text-gray-300">
                       {note.contenido}
                     </p>
@@ -1576,6 +1616,8 @@ function NoteForm({
   const [idVehiculo, setIdVehiculo] = useState(
     note?.id_vehiculo || preselectedCarId || "",
   );
+  const [TipoNota, setTipoNota] = useState(note?.tipo_nota || "informativa");
+  const [monto, setMonto] = useState(note?.monto || "");
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1585,15 +1627,19 @@ function NoteForm({
     if (note) {
       updateNote(note.id, {
         contenido,
+        tipo_nota: TipoNota || "informativa",
         id_contacto: idContacto || undefined,
         id_vehiculo: idVehiculo || undefined,
+        monto: TipoNota === "gasto" ? monto : undefined,
       });
     } else {
       saveNote({
         id_usuario: user.id,
         contenido,
+        tipo_nota: TipoNota || "informativa",
         id_contacto: idContacto || undefined,
         id_vehiculo: idVehiculo || undefined,
+        monto: TipoNota === "gasto" ? monto : undefined,
       });
     }
     onClose();
@@ -1601,6 +1647,36 @@ function NoteForm({
 
   return (
     <form onSubmit={handleSubmit} className="grid gap-4 py-4">
+      <div className="grid gap-2">
+        <Label htmlFor="tipoNota">Tipo de Nota</Label>
+        <Select
+          value={TipoNota}
+          onChange={(e) =>
+            setTipoNota(e.target.value as "informativa" | "gasto")
+          }
+        >
+          <option value="informativa">Informativa</option>
+          <option value="gasto">Gasto</option>
+        </Select>
+        <p className="text-xs text-gray-500">
+          Las notas de tipo &quot;Gasto&quot; se muestran resaltadas en rojo con
+          el monto.
+        </p>
+      </div>
+      {TipoNota === "gasto" && (
+        <div className="grid gap-2">
+          <Label htmlFor="monto">Monto ($)</Label>
+          <Input
+            id="monto"
+            type="number"
+            placeholder="0"
+            min="0"
+            step="0.01"
+            value={monto}
+            onChange={(e) => setMonto(e.target.value)}
+          />
+        </div>
+      )}
       <div className="grid gap-2">
         <Label htmlFor="contenido">Contenido</Label>
         <Textarea

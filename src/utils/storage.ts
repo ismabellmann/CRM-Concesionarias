@@ -6,6 +6,7 @@ import {
   Transaccion,
   TipoTransaccion,
 } from "@/types";
+import { saveGasto } from "./gastos";
 
 const STORAGE_KEYS = {
   USER: "currentUser",
@@ -179,6 +180,16 @@ export function saveNote(
   };
   notes.push(newNote);
   localStorage.setItem(STORAGE_KEYS.NOTES, JSON.stringify(notes));
+
+  if (note.tipo_nota === "gasto" && note.id_vehiculo && note.monto) {
+    saveGasto({
+      id_vehiculo: note.id_vehiculo,
+      id_usuario: note.id_usuario,
+      monto: note.monto,
+      descripcion: note.contenido,
+    });
+  }
+
   return newNote;
 }
 

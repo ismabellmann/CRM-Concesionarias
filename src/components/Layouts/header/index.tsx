@@ -1,28 +1,131 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { getCurrentUser, clearCurrentUser, searchAll } from "@/utils/storage";
+import { useRouter, usePathname } from "next/navigation";
+import { useEffect } from "react";
+import {
+  getCurrentUser,
+  clearCurrentUser,
+  searchAll,
+  getTransacciones,
+  getCars,
+  getContacts,
+  getNotes,
+  setCurrentUser,
+} from "@/utils/storage";
 import { UserInfo } from "./user-info";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Search, History, Settings, User, Building } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { formatMoney } from "@/lib/format-number";
+import { Logo } from "@/components/logo";
 
 export function Header() {
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<{
-    cars: number;
-    contacts: number;
-    notes: number;
+    cars: any[];
+    contacts: any[];
+    notes: any[];
+    transacciones: any[];
   } | null>(null);
   const [showResults, setShowResults] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [userOpen, setUserOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editEmail, setEditEmail] = useState("");
+  const [editPassword, setEditPassword] = useState("");
+  const [editDealershipName, setEditDealershipName] = useState("");
+  const [editDealershipLogo, setEditDealershipLogo] = useState<string | null>(
+    null,
+  );
   const router = useRouter();
+  const pathname = usePathname();
+  const user = getCurrentUser();
+
+  useEffect(() => {
+    setSearchQuery("");
+    setSearchResults(null);
+    setShowResults(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (settingsOpen) {
+      const currentUser = getCurrentUser();
+      if (currentUser) {
+        setEditName(currentUser.name || "");
+        setEditEmail(currentUser.email || "");
+        setEditPassword("");
+        setEditDealershipName(currentUser.dealershipName || "");
+        setEditDealershipLogo(currentUser.dealershipLogo || null);
+      }
+    }
+  }, [settingsOpen]);
+
+  const isHistoric = pathname === "/historico";
 
   const handleSearch = (query: string) => {
     setSearchQuery(query);
-    if (query.length > 0) {
+    if (query.length > 0 && !isHistoric) {
       const results = searchAll(query);
       setSearchResults({
-        cars: results.cars.length,
-        contacts: results.contacts.length,
-        notes: results.notes.length,
+        cars: results.cars,
+        contacts: results.contacts,
+        notes: results.notes,
+        transacciones: [],
+      });
+      setShowResults(true);
+    } else if (query.length > 0 && isHistoric) {
+      const transacciones = getTransacciones();
+      const cars = getCars();
+      const notas = getNotes().filter((n) => n.tipo_nota === "gasto");
+
+      const queryLower = query.toLowerCase();
+      const filteredTransacciones = transacciones.filter((t) => {
+        const car = cars.find((c) => c.id_vehiculo === t.id_vehiculo);
+        const carName = car
+          ? `${car.fabricante} ${car.modelo}`.toLowerCase()
+          : "";
+        const contact = getContacts().find((c) => c.id === t.id_contacto);
+        const contactName = contact?.nombre_completo?.toLowerCase() || "";
+        return (
+          carName.includes(queryLower) ||
+          contactName.includes(queryLower) ||
+          t.notas?.toLowerCase().includes(queryLower)
+        );
+      });
+
+      const filteredGastos = notas.filter(
+        (n) =>
+          n.contenido.toLowerCase().includes(queryLower) ||
+          (n.id_vehiculo &&
+            cars.find(
+              (c) =>
+                c.id_vehiculo === n.id_vehiculo &&
+                `${c.fabricante} ${c.modelo}`
+                  .toLowerCase()
+                  .includes(queryLower),
+            )),
+      );
+
+      setSearchResults({
+        cars: [],
+        contacts: [],
+        notes: [],
+        transacciones: [...filteredTransacciones, ...filteredGastos],
       });
       setShowResults(true);
     } else {
@@ -36,65 +139,394 @@ export function Header() {
     router.push("/login");
   };
 
-  const user = getCurrentUser();
+  const handleSaveSettings = () => {
+    const currentUser = getCurrentUser();
+    console.log("handleSaveSettings called, user:", currentUser);
+    console.log(
+      "editDealershipLogo:",
+      editDealershipLogo ? "has value" : "empty",
+    );
+
+    if (!currentUser) {
+      alert("Error: No hay usuario conectado. Por favor, inicia sesión.");
+      return;
+    }
+
+    const updatedUser = {
+      ...currentUser,
+      name: editName,
+      email: editEmail,
+      password: editPassword || currentUser.password,
+      dealershipName: editDealershipName,
+      dealershipLogo: editDealershipLogo || undefined,
+    };
+
+    console.log("Saving updatedUser with logo:", !!updatedUser.dealershipLogo);
+    setCurrentUser(updatedUser);
+    console.log("User saved, getting it back:", getCurrentUser());
+
+    window.location.reload();
+  };
+
+  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const maxSize = 500 * 1024;
+    if (file.size > maxSize) {
+      alert("La imagen es muy grande. Máximo 500KB permitidos.");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result as string;
+      setEditDealershipLogo(result);
+    };
+    reader.onerror = () => {
+      alert("Error al leer el archivo.");
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const getCarInfo = (id_vehiculo: string) => {
+    const cars = getCars();
+    const car = cars.find((c) => c.id_vehiculo === id_vehiculo);
+    return car
+      ? `${car.fabricante} ${car.modelo} (${car.anio})`
+      : "Vehículo no encontrado";
+  };
 
   return (
-    <header className="flex h-12 items-center justify-between border-b border-gray-200 bg-white px-4 dark:border-gray-700 dark:bg-gray-dark">
-      <div className="flex items-center gap-4">
-        <h1 className="text-lg font-semibold text-gray-900 dark:text-white">
-          Panel de Control
-        </h1>
-      </div>
-
-      <div className="flex flex-1 items-center justify-end gap-3">
-        <div className="relative w-64">
-          <input
-            type="search"
-            placeholder="Buscar..."
-            value={searchQuery}
-            onChange={(e) => handleSearch(e.target.value)}
-            onBlur={() => setTimeout(() => setShowResults(false), 200)}
-            className="h-8 w-full rounded-md border border-gray-300 bg-gray-50 px-3 text-sm outline-none focus:border-blue-500 dark:border-gray-600 dark:bg-gray-800"
-          />
-
-          {showResults && searchResults && (
-            <div className="absolute right-0 top-full mt-1 w-48 rounded-md border bg-white py-2 shadow-lg dark:border-gray-700 dark:bg-gray-dark">
-              <div className="px-3 py-1 text-xs font-medium text-gray-500">
-                Resultados:
-              </div>
-              <div className="flex justify-between px-3 py-1 text-sm">
-                <span className="text-gray-600 dark:text-gray-300">
-                  Vehículos
-                </span>
-                <span className="font-medium text-blue-600">
-                  {searchResults.cars}
-                </span>
-              </div>
-              <div className="flex justify-between px-3 py-1 text-sm">
-                <span className="text-gray-600 dark:text-gray-300">
-                  Contactos
-                </span>
-                <span className="font-medium text-green-600">
-                  {searchResults.contacts}
-                </span>
-              </div>
-              <div className="flex justify-between px-3 py-1 text-sm">
-                <span className="text-gray-600 dark:text-gray-300">Notas</span>
-                <span className="font-medium text-purple-600">
-                  {searchResults.notes}
-                </span>
-              </div>
-            </div>
+    <header className="flex items-center justify-between bg-transparent px-4 py-3">
+      <button
+        onClick={() => router.push("/")}
+        className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white p-2 shadow-sm transition-all hover:shadow-md dark:border-gray-700 dark:bg-gray-800"
+      >
+        <div className="relative h-8 w-8 overflow-hidden rounded">
+          {getCurrentUser()?.dealershipLogo ? (
+            <img
+              src={getCurrentUser()?.dealershipLogo}
+              alt="Logo"
+              className="h-full w-full object-contain"
+            />
+          ) : (
+            <Logo />
           )}
         </div>
+        <span className="text-lg font-semibold text-gray-900 transition-colors hover:text-blue-600 dark:text-white dark:hover:text-blue-400">
+          {getCurrentUser()?.dealershipName || "Panel de Control"}
+        </span>
+      </button>
 
-        <div className="shrink-0">
-          <UserInfo
-            onLogout={handleLogout}
-            userName={user?.name || "Usuario"}
-          />
-        </div>
+      <div className="flex items-center gap-2">
+        <Popover open={searchOpen} onOpenChange={setSearchOpen}>
+          <PopoverTrigger asChild>
+            <button className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-300 bg-white text-gray-600 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300">
+              <Search className="size-4" />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent className="w-80 p-0" align="end">
+            <div className="relative">
+              <input
+                type="search"
+                placeholder={
+                  isHistoric
+                    ? "Buscar en movimientos..."
+                    : "Buscar en vehículos, contactos, notas..."
+                }
+                value={searchQuery}
+                onChange={(e) => handleSearch(e.target.value)}
+                className="w-full rounded-md border-0 border-b border-gray-200 bg-transparent px-4 py-3 text-sm outline-none focus:border-b-2 focus:border-blue-500 dark:border-gray-700"
+              />
+            </div>
+            {showResults && searchResults && !isHistoric && (
+              <div className="max-h-80 overflow-auto p-2">
+                {searchResults.cars.length === 0 &&
+                searchResults.contacts.length === 0 &&
+                searchResults.notes.length === 0 ? (
+                  <p className="p-2 text-sm text-gray-500">Sin resultados</p>
+                ) : (
+                  <>
+                    {searchResults.cars.length > 0 && (
+                      <div className="mb-2">
+                        <p className="px-2 py-1 text-xs font-medium text-gray-500">
+                          Vehículos
+                        </p>
+                        {searchResults.cars.slice(0, 5).map((car) => (
+                          <button
+                            key={car.id_vehiculo}
+                            onClick={() => {
+                              setSearchOpen(false);
+                              setSearchQuery("");
+                            }}
+                            className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800"
+                          >
+                            <span className="font-medium">
+                              {car.fabricante} {car.modelo}
+                            </span>
+                            <span className="ml-2 text-gray-500">
+                              ({car.anio})
+                            </span>
+                          </button>
+                        ))}
+                        {searchResults.cars.length > 5 && (
+                          <p className="px-2 py-1 text-xs text-gray-400">
+                            +{searchResults.cars.length - 5} más
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    {searchResults.contacts.length > 0 && (
+                      <div className="mb-2">
+                        <p className="px-2 py-1 text-xs font-medium text-gray-500">
+                          Contactos
+                        </p>
+                        {searchResults.contacts.slice(0, 5).map((contact) => (
+                          <button
+                            key={contact.id}
+                            onClick={() => {
+                              setSearchOpen(false);
+                              setSearchQuery("");
+                            }}
+                            className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800"
+                          >
+                            {contact.nombre_completo}
+                          </button>
+                        ))}
+                        {searchResults.contacts.length > 5 && (
+                          <p className="px-2 py-1 text-xs text-gray-400">
+                            +{searchResults.contacts.length - 5} más
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    {searchResults.notes.length > 0 && (
+                      <div>
+                        <p className="px-2 py-1 text-xs font-medium text-gray-500">
+                          Notas
+                        </p>
+                        {searchResults.notes.slice(0, 5).map((note) => (
+                          <button
+                            key={note.id}
+                            onClick={() => {
+                              setSearchOpen(false);
+                              setSearchQuery("");
+                            }}
+                            className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800"
+                          >
+                            <span className="line-clamp-1">
+                              {note.contenido}
+                            </span>
+                          </button>
+                        ))}
+                        {searchResults.notes.length > 5 && (
+                          <p className="px-2 py-1 text-xs text-gray-400">
+                            +{searchResults.notes.length - 5} más
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+            {showResults && searchResults && isHistoric && (
+              <div className="max-h-80 overflow-auto p-2">
+                {searchResults.transacciones.length === 0 ? (
+                  <p className="p-2 text-sm text-gray-500">Sin resultados</p>
+                ) : (
+                  <div className="space-y-2">
+                    {searchResults.transacciones.slice(0, 10).map((t, idx) => {
+                      const isGasto = t.tipo_nota === "gasto";
+                      return (
+                        <Card key={t.id || idx} className="p-3">
+                          <div className="flex items-center justify-between">
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                                isGasto
+                                  ? "bg-red-100 text-red-700"
+                                  : t.tipo === "venta"
+                                    ? "bg-green-100 text-green-700"
+                                    : "bg-orange-100 text-orange-700"
+                              }`}
+                            >
+                              {isGasto
+                                ? "Gasto"
+                                : t.tipo === "venta"
+                                  ? "Venta"
+                                  : "Devolución"}
+                            </span>
+                            {t.monto && (
+                              <span className="text-sm font-medium text-red-600">
+                                {formatMoney(t.monto)}
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-1 text-sm font-medium">
+                            {t.id_vehiculo
+                              ? getCarInfo(t.id_vehiculo)
+                              : "Sin vehículo"}
+                          </p>
+                          <p className="line-clamp-2 text-xs text-gray-500">
+                            {t.contenido || t.notas}
+                          </p>
+                        </Card>
+                      );
+                    })}
+                    {searchResults.transacciones.length > 10 && (
+                      <p className="px-2 py-1 text-xs text-gray-400">
+                        +{searchResults.transacciones.length - 10} más
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </PopoverContent>
+        </Popover>
+
+        <Popover open={userOpen} onOpenChange={setUserOpen}>
+          <PopoverTrigger asChild>
+            <button className="flex h-9 items-center gap-2 rounded-full border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300">
+              <span>{user?.name || "Usuario"}</span>
+            </button>
+          </PopoverTrigger>
+          <PopoverContent className="w-40 p-2" align="end">
+            <button
+              onClick={() => {
+                setUserOpen(false);
+                setSettingsOpen(true);
+              }}
+              className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800"
+            >
+              <Settings className="size-4" />
+              Configurar
+            </button>
+            <button
+              onClick={() => {
+                setUserOpen(false);
+                router.push("/historico");
+              }}
+              className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800"
+            >
+              <History className="size-4" />
+              Historial
+            </button>
+            <button
+              onClick={() => {
+                setUserOpen(false);
+                handleLogout();
+              }}
+              className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm text-red-600 hover:bg-gray-100 dark:hover:bg-gray-800"
+            >
+              Cerrar sesión
+            </button>
+          </PopoverContent>
+        </Popover>
       </div>
+
+      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
+        <DialogContent className="sm:max-w-[400px]">
+          <DialogHeader>
+            <DialogTitle>Configurar Usuario</DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid gap-2">
+              <Label>Logo de la Concesionaria</Label>
+              <div className="flex items-center gap-4">
+                <div className="relative h-16 w-16 overflow-hidden rounded-lg border">
+                  {editDealershipLogo || getCurrentUser()?.dealershipLogo ? (
+                    <img
+                      src={
+                        editDealershipLogo ||
+                        getCurrentUser()?.dealershipLogo ||
+                        ""
+                      }
+                      alt="Logo"
+                      className="h-full w-full object-contain"
+                    />
+                  ) : (
+                    <Logo />
+                  )}
+                </div>
+                <div className="flex flex-col gap-2">
+                  <label
+                    htmlFor="logoUpload"
+                    className="cursor-pointer rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300"
+                  >
+                    Subir imagen
+                  </label>
+                  <input
+                    id="logoUpload"
+                    type="file"
+                    accept="image/*"
+                    onChange={handleLogoUpload}
+                    className="hidden"
+                  />
+                  {(editDealershipLogo || user?.dealershipLogo) && (
+                    <button
+                      type="button"
+                      onClick={() => setEditDealershipLogo(null)}
+                      className="text-xs text-red-600 hover:underline"
+                    >
+                      Eliminar
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="editName">Nombre</Label>
+              <Input
+                id="editName"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                placeholder="Tu nombre"
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="editEmail">Email</Label>
+              <Input
+                id="editEmail"
+                type="email"
+                value={editEmail}
+                onChange={(e) => setEditEmail(e.target.value)}
+                placeholder="tu@email.com"
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="editPassword">
+                Nueva Contraseña (dejar vacío para mantener)
+              </Label>
+              <Input
+                id="editPassword"
+                type="password"
+                value={editPassword}
+                onChange={(e) => setEditPassword(e.target.value)}
+                placeholder="••••••••"
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="editDealershipName">
+                Nombre de la Concesionaria
+              </Label>
+              <Input
+                id="editDealershipName"
+                value={editDealershipName}
+                onChange={(e) => setEditDealershipName(e.target.value)}
+                placeholder="Mi Concesionaria"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setSettingsOpen(false)}>
+              Cancelar
+            </Button>
+            <Button onClick={handleSaveSettings}>Guardar</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </header>
   );
 }

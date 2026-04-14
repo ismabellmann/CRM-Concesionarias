@@ -13,3 +13,18 @@ export function standardFormat(value: number) {
     maximumFractionDigits: 2,
   });
 }
+
+export function formatMoney(value: string | number | undefined): string {
+  if (!value) return "";
+  const num =
+    typeof value === "string"
+      ? parseFloat(value.replace(/[^\d.-]/g, ""))
+      : value;
+  if (isNaN(num)) return "";
+  return num.toLocaleString("es-AR", {
+    style: "currency",
+    currency: "ARS",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  });
+}

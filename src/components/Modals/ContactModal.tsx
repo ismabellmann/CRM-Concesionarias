@@ -8,8 +8,15 @@ import {
   saveCar,
   getAvailableCars,
   saveNote,
+  updateCar,
 } from "@/utils/storage";
-import { Contact, IntencionContacto, TipoVenta, Car } from "@/types";
+import {
+  Contact,
+  IntencionContacto,
+  TipoVenta,
+  Car,
+  TipoCombustible,
+} from "@/types";
 
 interface ContactModalProps {
   isOpen: boolean;
@@ -41,6 +48,25 @@ export function ContactModal({
   const [showBusquedaModal, setShowBusquedaModal] = useState(false);
   const [busquedaDetalle, setBusquedaDetalle] = useState("");
 
+  const [carPatente, setCarPatente] = useState("");
+  const [carFabricante, setCarFabricante] = useState("");
+  const [carModelo, setCarModelo] = useState("");
+  const [carAnio, setCarAnio] = useState("");
+  const [carColor, setCarColor] = useState("");
+  const [carKilometros, setCarKilometros] = useState("");
+  const [carTipoCaja, setCarTipoCaja] = useState<"manual" | "automatico">(
+    "automatico",
+  );
+  const [carTipoCombustible, setCarTipoCombustible] =
+    useState<TipoCombustible>("nafta");
+  const [carPrecioInfo, setCarPrecioInfo] = useState("");
+  const [carPrecioCliente, setCarPrecioCliente] = useState("");
+  const [carPrecioVidriera, setCarPrecioVidriera] = useState("");
+  const [carFechaRecibido, setCarFechaRecibido] = useState(
+    new Date().toISOString().split("T")[0],
+  );
+  const [showCarForm, setShowCarForm] = useState(false);
+
   useEffect(() => {
     if (isOpen) {
       setVehiculosDisponibles(getAvailableCars());
@@ -70,6 +96,19 @@ export function ContactModal({
     setVehiculoSeleccionado(null);
     setSearchVehiculo("");
     setBusquedaDetalle("");
+    setShowCarForm(false);
+    setCarPatente("");
+    setCarFabricante("");
+    setCarModelo("");
+    setCarAnio("");
+    setCarColor("");
+    setCarKilometros("");
+    setCarTipoCaja("automatico");
+    setCarTipoCombustible("nafta");
+    setCarPrecioInfo("");
+    setCarPrecioCliente("");
+    setCarPrecioVidriera("");
+    setCarFechaRecibido(new Date().toISOString().split("T")[0]);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -107,7 +146,33 @@ export function ContactModal({
             : undefined,
       });
 
-      if (intencion === "vender") {
+      if (intencion === "vender" && showCarForm) {
+        const savedCar = saveCar({
+          id_usuario: user.id,
+          patente: carPatente,
+          fabricante: carFabricante,
+          modelo: carModelo,
+          anio: parseInt(carAnio) || new Date().getFullYear(),
+          color: carColor,
+          kilometros: carKilometros,
+          tipo_caja: carTipoCaja,
+          tipo_combustible: carTipoCombustible,
+          precio_info: carPrecioInfo,
+          precio_cliente: carPrecioCliente,
+          precio_vidriera: carPrecioVidriera,
+          fecha_recibido: carFechaRecibido,
+          imagenes: [],
+        });
+
+        updateCar(savedCar.id_vehiculo, { disponible: 2 });
+
+        if (onContactCreated) {
+          onContactCreated(savedContact);
+        }
+        onClose();
+        resetForm();
+        return;
+      } else if (intencion === "vender") {
         setShowVentaModal(true);
         return;
       } else if (intencion === "comprar" && vehiculoSeleccionado) {
@@ -277,12 +342,190 @@ export function ContactModal({
             </select>
           </div>
 
-          {intencion === "vender" && (
-            <div className="rounded-lg border border-blue-200 bg-blue-50 p-3">
-              <p className="mb-2 text-sm text-blue-800">
-                Al guardar, se mostrará el formulario para registrar el vehículo
-                a vender.
+          {intencion === "vender" && !showCarForm && (
+            <button
+              type="button"
+              onClick={() => setShowCarForm(true)}
+              className="w-full rounded-lg border border-blue-300 bg-blue-50 p-3 text-left hover:bg-blue-100"
+            >
+              <p className="font-medium text-blue-800">
+                + Agregar vehículo a vender
               </p>
+              <p className="text-sm text-blue-600">
+                Complete los datos del vehículo a continuación
+              </p>
+            </button>
+          )}
+
+          {showCarForm && intencion === "vender" && (
+            <div className="space-y-3 rounded-lg border border-blue-200 bg-blue-50 p-4">
+              <p className="font-medium text-blue-800">Datos del Vehículo</p>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">
+                    Patente
+                  </label>
+                  <input
+                    type="text"
+                    value={carPatente}
+                    onChange={(e) => setCarPatente(e.target.value)}
+                    placeholder="ABC-123"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">
+                    Año
+                  </label>
+                  <input
+                    type="number"
+                    value={carAnio}
+                    onChange={(e) => setCarAnio(e.target.value)}
+                    placeholder="2024"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-gray-700">
+                  Fabricante
+                </label>
+                <input
+                  type="text"
+                  value={carFabricante}
+                  onChange={(e) => setCarFabricante(e.target.value)}
+                  placeholder="Toyota, Ford, etc."
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-gray-700">
+                  Modelo
+                </label>
+                <input
+                  type="text"
+                  value={carModelo}
+                  onChange={(e) => setCarModelo(e.target.value)}
+                  placeholder="Corolla, Focus, etc."
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">
+                    Color
+                  </label>
+                  <input
+                    type="text"
+                    value={carColor}
+                    onChange={(e) => setCarColor(e.target.value)}
+                    placeholder="Negro, Blanco, etc."
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">
+                    Kilómetros
+                  </label>
+                  <input
+                    type="text"
+                    value={carKilometros}
+                    onChange={(e) => setCarKilometros(e.target.value)}
+                    placeholder="50000"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">
+                    Caja
+                  </label>
+                  <select
+                    value={carTipoCaja}
+                    onChange={(e) =>
+                      setCarTipoCaja(e.target.value as "manual" | "automatico")
+                    }
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                  >
+                    <option value="automatico">Automática</option>
+                    <option value="manual">Manual</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">
+                    Combustible
+                  </label>
+                  <select
+                    value={carTipoCombustible}
+                    onChange={(e) =>
+                      setCarTipoCombustible(e.target.value as TipoCombustible)
+                    }
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                  >
+                    <option value="nafta">Nafta</option>
+                    <option value="diesel">Diésel</option>
+                    <option value="gnc">GNC</option>
+                    <option value="electrico">Eléctrico</option>
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">
+                    Precio Info
+                  </label>
+                  <input
+                    type="text"
+                    value={carPrecioInfo}
+                    onChange={(e) => setCarPrecioInfo(e.target.value)}
+                    placeholder="$"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">
+                    Precio Cliente
+                  </label>
+                  <input
+                    type="text"
+                    value={carPrecioCliente}
+                    onChange={(e) => setCarPrecioCliente(e.target.value)}
+                    placeholder="$"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">
+                    Precio Vidriera
+                  </label>
+                  <input
+                    type="text"
+                    value={carPrecioVidriera}
+                    onChange={(e) => setCarPrecioVidriera(e.target.value)}
+                    placeholder="$"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-gray-700">
+                  Fecha Recibido
+                </label>
+                <input
+                  type="date"
+                  value={carFechaRecibido}
+                  onChange={(e) => setCarFechaRecibido(e.target.value)}
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCarForm(false)}
+                className="text-sm text-red-600 hover:underline"
+              >
+                - Quitar vehículo
+              </button>
             </div>
           )}
 

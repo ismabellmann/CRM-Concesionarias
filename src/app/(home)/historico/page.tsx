@@ -7,9 +7,10 @@ import {
   getCars,
   getContacts,
   getTransacciones,
+  getNotes,
 } from "@/utils/storage";
 import { Card } from "@/components/ui/card";
-import { get } from "http";
+import { formatMoney } from "@/lib/format-number";
 
 export default function HistoricoPage() {
   const router = useRouter();
@@ -17,6 +18,7 @@ export default function HistoricoPage() {
   const [cars, setCars] = useState<any[]>([]);
   const [contacts, setContacts] = useState<any[]>([]);
   const [transacciones, setTransacciones] = useState<any[]>([]);
+  const [notes, setNotes] = useState<any[]>([]);
 
   useEffect(() => {
     setMounted(true);
@@ -28,6 +30,7 @@ export default function HistoricoPage() {
     setCars(getCars());
     setContacts(getContacts());
     setTransacciones(getTransacciones());
+    setNotes(getNotes());
   }, []);
 
   if (!mounted) {
@@ -53,6 +56,20 @@ export default function HistoricoPage() {
 
   const soldCars = transacciones.filter((t) => t.tipo === "venta");
   const returnedCars = transacciones.filter((t) => t.tipo === "devolucion");
+  const gastosNotas = notes.filter((n) => n.tipo_nota === "gasto" && !n.oculta);
+  const totalGastos = gastosNotas.reduce(
+    (sum, n) => sum + (parseFloat(n.monto || "0") || 0),
+    0,
+  );
+
+  const getCarTotalGastos = (id_vehiculo: string): number => {
+    return notes
+      .filter(
+        (n) =>
+          n.id_vehiculo === id_vehiculo && n.tipo_nota === "gasto" && !n.oculta,
+      )
+      .reduce((sum, n) => sum + (parseFloat(n.monto || "0") || 0), 0);
+  };
 
   const formatDate = (dateStr: string) => {
     return new Date(dateStr).toLocaleDateString("es-AR", {
@@ -75,7 +92,7 @@ export default function HistoricoPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
         <div className="rounded-xl border border-green-200 bg-green-50 p-6 dark:border-green-800 dark:bg-green-900/20">
           <h2 className="mb-4 text-lg font-semibold text-green-800 dark:text-green-300">
             Ventas Realizadas
@@ -91,6 +108,15 @@ export default function HistoricoPage() {
           </h2>
           <p className="text-3xl font-bold text-orange-600 dark:text-orange-400">
             {returnedCars.length}
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-red-200 bg-red-50 p-6 dark:border-red-800 dark:bg-red-900/20">
+          <h2 className="mb-4 text-lg font-semibold text-red-800 dark:text-red-300">
+            Total Gastos
+          </h2>
+          <p className="text-3xl font-bold text-red-600 dark:text-red-400">
+            {formatMoney(totalGastos.toString())}
           </p>
         </div>
       </div>
@@ -145,6 +171,16 @@ export default function HistoricoPage() {
                           Notas: {transaccion.notas}
                         </p>
                       )}
+                      {getCarTotalGastos(transaccion.id_vehiculo) > 0 && (
+                        <p className="mt-1 text-sm font-medium text-red-600">
+                          Gastos:{" "}
+                          {formatMoney(
+                            getCarTotalGastos(
+                              transaccion.id_vehiculo,
+                            ).toString(),
+                          )}
+                        </p>
+                      )}
                     </div>
                   </div>
                 </Card>
@@ -152,6 +188,52 @@ export default function HistoricoPage() {
           </div>
         )}
       </div>
+
+      {gastosNotas.length > 0 && (
+        <div className="mt-8">
+          <h2 className="mb-4 text-xl font-bold text-gray-900 dark:text-white">
+            Notas de Gasto
+          </h2>
+
+          <div className="space-y-3">
+            {gastosNotas
+              .sort(
+                (a, b) =>
+                  new Date(b.fecha_creacion).getTime() -
+                  new Date(a.fecha_creacion).getTime(),
+              )
+              .map((nota) => (
+                <Card key={nota.id} className="border-l-4 border-l-red-500 p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
+                          💰 Gasto
+                        </span>
+                        <span className="text-sm text-gray-500">
+                          {formatDate(nota.fecha_creacion)}
+                        </span>
+                      </div>
+                      <h3 className="mt-2 font-medium text-gray-900 dark:text-white">
+                        {nota.id_vehiculo
+                          ? getCarInfo(nota.id_vehiculo)
+                          : "Sin vehículo específico"}
+                      </h3>
+                      <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+                        {nota.contenido}
+                      </p>
+                      {nota.monto && (
+                        <p className="mt-1 text-sm font-medium text-red-600">
+                          Monto: {formatMoney(nota.monto)}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </Card>
+              ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
