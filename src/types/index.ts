@@ -42,7 +42,29 @@ export interface Contact {
 
 export type IntencionContacto = "ninguna" | "vender" | "comprar" | "buscando";
 
-export type TipoVenta = "directa" | "consignacion";
+export type TipoVenta = "directa" | "consignacion" | "calle" | "potencial";
+
+export const TIPO_VENTA_OPCIONES = {
+  directa: {
+    label: "Venta Directa",
+    descripcion:
+      "Vehículo completamente vendido y parte del inventario de la concesionaria",
+  },
+  consignacion: {
+    label: "Consignación",
+    descripcion: "Vehículo de terceros con exposición dentro del salón",
+  },
+  calle: {
+    label: "En Calle",
+    descripcion:
+      "Vehículo de terceros dispuesto a venta y con gestión, pero fuera del salón en manos del propietario",
+  },
+  potencial: {
+    label: "Potencial",
+    descripcion:
+      "El vehículo no está en consignación, se mantiene en manos del propietario pero está disponible para negociar la venta",
+  },
+} as const;
 
 export type TipoNota = "informativa" | "gasto";
 

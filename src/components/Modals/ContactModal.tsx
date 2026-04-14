@@ -16,6 +16,7 @@ import {
   TipoVenta,
   Car,
   TipoCombustible,
+  TIPO_VENTA_OPCIONES,
 } from "@/types";
 
 interface ContactModalProps {
@@ -39,6 +40,8 @@ export function ContactModal({
   const [intencion, setIntencion] = useState<IntencionContacto>("ninguna");
   const [showVentaModal, setShowVentaModal] = useState(false);
   const [tipoVenta, setTipoVenta] = useState<TipoVenta>("directa");
+  const [selectedVentaType, setSelectedVentaType] =
+    useState<TipoVenta>("directa");
   const [showCompraModal, setShowCompraModal] = useState(false);
   const [vehiculosDisponibles, setVehiculosDisponibles] = useState<Car[]>([]);
   const [searchVehiculo, setSearchVehiculo] = useState("");
@@ -646,32 +649,28 @@ export function ContactModal({
               ¿Cómo desea vender el vehículo?
             </p>
             <div className="space-y-3">
-              <button
-                onClick={() => {
-                  setTipoVenta("directa");
-                  handleVentaComplete();
-                }}
-                className="w-full rounded-lg border border-green-300 bg-green-50 p-4 text-left hover:bg-green-100"
-              >
-                <p className="font-medium text-green-800">Venta Directa</p>
-                <p className="text-sm text-green-600">
-                  Vende directamente a la concesionaria
-                </p>
-              </button>
-              <button
-                onClick={() => {
-                  setTipoVenta("consignacion");
-                  handleVentaComplete();
-                }}
-                className="w-full rounded-lg border border-blue-300 bg-blue-50 p-4 text-left hover:bg-blue-100"
-              >
-                <p className="font-medium text-blue-800">
-                  Consignación Temporal
-                </p>
-                <p className="text-sm text-blue-600">
-                  El vehículo queda en consignación
-                </p>
-              </button>
+              {(Object.keys(TIPO_VENTA_OPCIONES) as TipoVenta[]).map((key) => (
+                <button
+                  key={key}
+                  onClick={() => {
+                    setSelectedVentaType(key);
+                    setTipoVenta(key);
+                    handleVentaComplete();
+                  }}
+                  className={`w-full rounded-lg border p-4 text-left hover:bg-gray-50 ${
+                    selectedVentaType === key
+                      ? "border-blue-500 bg-blue-50"
+                      : "border-gray-200"
+                  }`}
+                >
+                  <p className="font-medium text-gray-900">
+                    {TIPO_VENTA_OPCIONES[key].label}
+                  </p>
+                  <p className="text-sm text-gray-500">
+                    {TIPO_VENTA_OPCIONES[key].descripcion}
+                  </p>
+                </button>
+              ))}
             </div>
             <button
               onClick={handleVentaComplete}

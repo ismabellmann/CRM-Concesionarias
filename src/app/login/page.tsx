@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { authApi } from "@/services/api";
 
 interface User {
   id: string;
@@ -12,30 +14,34 @@ interface User {
 }
 
 export default function LoginPage() {
+  const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [redirecting, setRedirecting] = useState(false);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     setMounted(true);
-    setEmail("admin@concesionaria.com");
-    setPassword("admin123");
   }, []);
 
-  const handleLogin = () => {
-    setRedirecting(true);
+  const handleLogin = async () => {
+    setError("");
+    setLoading(true);
 
-    const user: User = {
-      id: "user-001",
-      email: email || "admin@concesionaria.com",
-      name: "Admin",
-    };
+    try {
+      const response = await authApi.login({ email, password });
+      router.push("/");
+    } catch (err: any) {
+      setError(err.message || "Error al iniciar sesión");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    localStorage.setItem("currentUser", JSON.stringify(user));
-
-    // Force a hard redirect
-    window.location.replace("/");
+  const handleDemoLogin = () => {
+    setEmail("admin@concesionaria.com");
+    setPassword("admin123");
   };
 
   if (!mounted) {
@@ -58,11 +64,11 @@ export default function LoginPage() {
     );
   }
 
-  if (redirecting) {
+  if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-blue-900 via-blue-800 to-blue-900 px-4">
         <div className="text-center text-white">
-          <div className="mb-4 text-2xl">Redirigiendo...</div>
+          <div className="mb-4 text-2xl">Conectando...</div>
           <div className="animate-pulse">Cargando dashboard</div>
         </div>
       </div>
@@ -102,17 +108,29 @@ export default function LoginPage() {
             />
           </div>
 
+          {error && (
+            <div className="rounded-lg bg-red-50 p-3 text-sm text-red-600">
+              {error}
+            </div>
+          )}
+
           <button
             type="button"
             onClick={handleLogin}
-            className="w-full rounded-lg bg-blue-600 py-3 font-medium text-white transition-colors hover:bg-blue-700"
+            disabled={loading}
+            className="w-full rounded-lg bg-blue-600 py-3 font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
           >
-            Iniciar Sesión
+            {loading ? "Iniciando..." : "Iniciar Sesión"}
           </button>
 
-          <p className="text-center text-xs text-gray-400">
-            Credenciales predefinidas - Solo presione iniciar sesión
-          </p>
+          <button
+            type="button"
+            onClick={handleDemoLogin}
+            disabled={loading}
+            className="w-full rounded-lg border border-gray-300 py-2 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-50"
+          >
+            Usar credenciales de prueba
+          </button>
         </div>
       </div>
     </div>
