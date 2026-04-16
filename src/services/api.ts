@@ -1,4 +1,5 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3400/api";
 
 export async function fetchApi(
   endpoint: string,
@@ -36,13 +37,14 @@ export async function fetchApi(
 
 export interface LoginCredentials {
   email: string;
-  password: string;
+  clave: string;
 }
 
 export interface RegisterData {
   email: string;
-  password: string;
-  name: string;
+  clave: string;
+  nombre_completo: string;
+  telefono?: string;
 }
 
 export interface AuthResponse {
@@ -50,6 +52,9 @@ export interface AuthResponse {
     id: string;
     email: string;
     name: string;
+    nombre_completo?: string;
+    telefono?: string;
+    nombre_consecionaria?: string;
     dealershipName?: string;
     dealershipLogo?: string;
   };
@@ -66,22 +71,42 @@ export interface UserUpdate {
 
 export const authApi = {
   login: async (credentials: LoginCredentials): Promise<AuthResponse> => {
-    const response = await fetchApi("/auth/login", {
+    const token =
+      typeof window !== "undefined" ? localStorage.getItem("authToken") : null;
+    const response = await fetch(`${API_BASE_URL}/auth/logUser`, {
       method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token && { Authorization: `Bearer ${token}` }),
+      },
       body: JSON.stringify(credentials),
     });
-    const data: AuthResponse = await response.json();
-    localStorage.setItem("authToken", data.token);
-    localStorage.setItem("currentUser", JSON.stringify(data.user));
-    return data;
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.message || "Error al iniciar sesión");
+    }
+    const userToken = data.token || data.user?.token;
+    const userData = data.user || data;
+    localStorage.setItem("authToken", userToken);
+    localStorage.setItem("currentUser", JSON.stringify(userData));
+    return { user: userData, token: userToken };
   },
 
   register: async (registerData: RegisterData): Promise<AuthResponse> => {
-    const response = await fetchApi("/auth/register", {
+    const token =
+      typeof window !== "undefined" ? localStorage.getItem("authToken") : null;
+    const response = await fetch(`${API_BASE_URL}/auth/createUser`, {
       method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token && { Authorization: `Bearer ${token}` }),
+      },
       body: JSON.stringify(registerData),
     });
-    const data: AuthResponse = await response.json();
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.message || "Error al registrar");
+    }
     localStorage.setItem("authToken", data.token);
     localStorage.setItem("currentUser", JSON.stringify(data.user));
     return data;
@@ -97,7 +122,7 @@ export const authApi = {
   },
 
   getCurrentUser: async (): Promise<AuthResponse["user"]> => {
-    const response = await fetchApi("/auth/me");
+    const response = await fetchApi("/auth/user");
     return response.json();
   },
 
@@ -108,6 +133,19 @@ export const authApi = {
     });
     const updatedUser = await response.json();
     localStorage.setItem("currentUser", JSON.stringify(updatedUser));
+    return updatedUser;
+  },
+
+  updateUser: async (data: {
+    nombre_completo: string;
+    telefono: string;
+    nombre_consecionaria: string;
+  }): Promise<AuthResponse["user"]> => {
+    const response = await fetchApi("/auth/updateUser", {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
+    const updatedUser = await response.json();
     return updatedUser;
   },
 
@@ -197,7 +235,7 @@ export interface ReturnData {
 
 export const carsApi = {
   getCars: async (): Promise<Car[]> => {
-    const response = await fetchApi("/cars");
+    const response = await fetchApi("/inv/getTodosAutos");
     return response.json();
   },
 
@@ -250,6 +288,60 @@ export const carsApi = {
       method: "POST",
       body: JSON.stringify({ image: imageUrl }),
     });
+    return response.json();
+  },
+
+  registroVehiculo: async (data: {
+    id_contacto?: string;
+    fabricante: string;
+    modelo: string;
+    color: string;
+    tipo_caja: string;
+    precio_info: string;
+    precio_vidriera: string;
+    precio_cliente: string;
+    patente: string;
+    tipo_combustible: string;
+    tipo_consecion: string;
+    kilometros: string;
+    anio_fabricacion: number;
+  }): Promise<Car> => {
+    const response = await fetchApi("/inv/registroVehiculo", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+    return response.json();
+  },
+
+  getAuto: async (id: string): Promise<Car> => {
+    const response = await fetchApi(`/inv/getAuto?id=${id}`);
+    return response.json();
+  },
+
+  actualizoVehiculo: async (data: {
+    id_vehiculo: string;
+    id_contacto?: string;
+    fabricante: string;
+    modelo: string;
+    color: string;
+    tipo_caja: string;
+    precio_info: string;
+    precio_vidriera: string;
+    precio_cliente: string;
+    patente: string;
+    tipo_combustible: string;
+    tipo_consecion: string;
+    kilometros: string;
+  }): Promise<Car> => {
+    const response = await fetchApi("/inv/actualizoVehiculo", {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
+    return response.json();
+  },
+
+  getTodosAutos: async (): Promise<Car[]> => {
+    const response = await fetchApi("/inv/getTodosAutos");
     return response.json();
   },
 };

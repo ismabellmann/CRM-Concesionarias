@@ -4,20 +4,23 @@ export interface Car {
   patente: string;
   fabricante: string;
   modelo: string;
-  anio: number;
+  anio?: number;
+  anio_fabricacion?: string;
   color: string;
   kilometros: string;
-  tipo_caja: "manual" | "automatico";
-  tipo_combustible: TipoCombustible;
+  tipo_caja: "manual" | "automatico" | "1" | "0";
+  tipo_combustible: string;
   precio_info: string;
   precio_cliente: string;
   precio_vidriera: string;
   id_contacto?: string;
-  estado: CarEstado;
-  disponible: 0 | 1 | 2;
+  estado?: CarEstado;
+  activo?: "s" | "n";
+  disponible?: 0 | 1 | 2;
   imagenes: string[];
-  fecha_creacion: string;
-  fecha_modificacion: string;
+  fecha_creacion?: string;
+  fecha_ingreso?: string;
+  fecha_modificacion?: string;
   fecha_recibido?: string;
 }
 
@@ -85,6 +88,9 @@ export interface User {
   id: string;
   email: string;
   name: string;
+  nombre_completo?: string;
+  telefono?: string;
+  nombre_consecionaria?: string;
   password?: string;
   dealershipName?: string;
   dealershipLogo?: string;

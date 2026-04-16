@@ -13,13 +13,15 @@ import {
   getNotes,
   setCurrentUser,
 } from "@/utils/storage";
+import { authApi } from "@/services/api";
 import { UserInfo } from "./user-info";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Search, History, Settings, User, Building } from "lucide-react";
+import { Search, History, Settings, Building } from "lucide-react";
+import type { User } from "@/types";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -52,9 +54,27 @@ export function Header() {
   const [editDealershipLogo, setEditDealershipLogo] = useState<string | null>(
     null,
   );
+  const [editTelefono, setEditTelefono] = useState("");
+  const [settingsLoading, setSettingsLoading] = useState(false);
+  const [settingsError, setSettingsError] = useState("");
+  const [userData, setUserData] = useState<any>(null);
   const router = useRouter();
   const pathname = usePathname();
   const user = getCurrentUser();
+
+  useEffect(() => {
+    const fetchUserData = async () => {
+      try {
+        const data: any = await authApi.getCurrentUser();
+        const userObj = data.user || data;
+        setUserData(userObj);
+        setCurrentUser(userObj);
+      } catch (error) {
+        console.error("Error fetching user data:", error);
+      }
+    };
+    fetchUserData();
+  }, []);
 
   useEffect(() => {
     setSearchQuery("");
@@ -64,16 +84,19 @@ export function Header() {
 
   useEffect(() => {
     if (settingsOpen) {
-      const currentUser = getCurrentUser();
+      const currentUser = userData || getCurrentUser();
       if (currentUser) {
-        setEditName(currentUser.name || "");
+        setEditName(currentUser.nombre_completo || currentUser.name || "");
         setEditEmail(currentUser.email || "");
         setEditPassword("");
-        setEditDealershipName(currentUser.dealershipName || "");
+        setEditDealershipName(
+          currentUser.nombre_consecionaria || currentUser.dealershipName || "",
+        );
         setEditDealershipLogo(currentUser.dealershipLogo || null);
+        setEditTelefono(currentUser.telefono || "");
       }
     }
-  }, [settingsOpen]);
+  }, [settingsOpen, userData]);
 
   const isHistoric = pathname === "/historico";
 
@@ -139,33 +162,40 @@ export function Header() {
     router.push("/login");
   };
 
-  const handleSaveSettings = () => {
+  const handleSaveSettings = async () => {
     const currentUser = getCurrentUser();
-    console.log("handleSaveSettings called, user:", currentUser);
-    console.log(
-      "editDealershipLogo:",
-      editDealershipLogo ? "has value" : "empty",
-    );
-
     if (!currentUser) {
-      alert("Error: No hay usuario conectado. Por favor, inicia sesión.");
+      setSettingsError("No hay usuario conectado. Por favor, inicia sesión.");
       return;
     }
 
-    const updatedUser = {
-      ...currentUser,
-      name: editName,
-      email: editEmail,
-      password: editPassword || currentUser.password,
-      dealershipName: editDealershipName,
-      dealershipLogo: editDealershipLogo || undefined,
-    };
+    setSettingsLoading(true);
+    setSettingsError("");
 
-    console.log("Saving updatedUser with logo:", !!updatedUser.dealershipLogo);
-    setCurrentUser(updatedUser);
-    console.log("User saved, getting it back:", getCurrentUser());
+    try {
+      const updatedUser = await authApi.updateUser({
+        nombre_completo: editName,
+        telefono: editTelefono,
+        nombre_consecionaria: editDealershipName,
+      });
 
-    window.location.reload();
+      setCurrentUser({
+        ...currentUser,
+        ...updatedUser,
+        name: updatedUser.nombre_completo || updatedUser.name || editName,
+        dealershipName:
+          updatedUser.nombre_consecionaria ||
+          updatedUser.dealershipName ||
+          editDealershipName,
+      });
+
+      setSettingsOpen(false);
+      window.location.reload();
+    } catch (err: any) {
+      setSettingsError(err.message || "Error al guardar los cambios");
+    } finally {
+      setSettingsLoading(false);
+    }
   };
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -197,6 +227,8 @@ export function Header() {
       : "Vehículo no encontrado";
   };
 
+  const displayUser = userData || user;
+
   return (
     <header className="flex items-center justify-between bg-transparent px-4 py-3">
       <button
@@ -204,9 +236,9 @@ export function Header() {
         className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white p-2 shadow-sm transition-all hover:shadow-md dark:border-gray-700 dark:bg-gray-800"
       >
         <div className="relative h-8 w-8 overflow-hidden rounded">
-          {getCurrentUser()?.dealershipLogo ? (
+          {displayUser?.dealershipLogo ? (
             <img
-              src={getCurrentUser()?.dealershipLogo}
+              src={displayUser.dealershipLogo}
               alt="Logo"
               className="h-full w-full object-contain"
             />
@@ -215,7 +247,9 @@ export function Header() {
           )}
         </div>
         <span className="text-lg font-semibold text-gray-900 transition-colors hover:text-blue-600 dark:text-white dark:hover:text-blue-400">
-          {getCurrentUser()?.dealershipName || "Panel de Control"}
+          {displayUser?.nombre_consecionaria ||
+            displayUser?.dealershipName ||
+            "Panel de Control"}
         </span>
       </button>
 
@@ -389,7 +423,9 @@ export function Header() {
         <Popover open={userOpen} onOpenChange={setUserOpen}>
           <PopoverTrigger asChild>
             <button className="flex h-9 items-center gap-2 rounded-full border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300">
-              <span>{user?.name || "Usuario"}</span>
+              <span>
+                {displayUser?.nombre_completo || displayUser?.name || "Usuario"}
+              </span>
             </button>
           </PopoverTrigger>
           <PopoverContent className="w-40 p-2" align="end">
@@ -508,6 +544,16 @@ export function Header() {
               />
             </div>
             <div className="grid gap-2">
+              <Label htmlFor="editTelefono">Teléfono</Label>
+              <Input
+                id="editTelefono"
+                type="tel"
+                value={editTelefono}
+                onChange={(e) => setEditTelefono(e.target.value)}
+                placeholder="+54 11 1234 5678"
+              />
+            </div>
+            <div className="grid gap-2">
               <Label htmlFor="editDealershipName">
                 Nombre de la Concesionaria
               </Label>
@@ -518,12 +564,21 @@ export function Header() {
                 placeholder="Mi Concesionaria"
               />
             </div>
+            {settingsError && (
+              <div className="text-sm text-red-600">{settingsError}</div>
+            )}
           </div>
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setSettingsOpen(false)}>
+            <Button
+              variant="outline"
+              onClick={() => setSettingsOpen(false)}
+              disabled={settingsLoading}
+            >
               Cancelar
             </Button>
-            <Button onClick={handleSaveSettings}>Guardar</Button>
+            <Button onClick={handleSaveSettings} disabled={settingsLoading}>
+              {settingsLoading ? "Guardando..." : "Guardar"}
+            </Button>
           </div>
         </DialogContent>
       </Dialog>

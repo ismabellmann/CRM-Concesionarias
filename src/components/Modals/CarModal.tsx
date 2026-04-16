@@ -1,14 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import {
-  saveCar,
-  getContacts,
-  getCurrentUser,
-  updateCar,
-  saveContact,
-} from "@/utils/storage";
+import { getContacts, getCurrentUser, saveContact } from "@/utils/storage";
 import { Contact, Car, TipoCombustible } from "@/types";
+import { carsApi } from "@/services/api";
 
 interface CarModalProps {
   isOpen: boolean;
@@ -90,6 +85,9 @@ export function CarModal({
     telefono: "",
   });
   const [fechaRecibido, setFechaRecibido] = useState("");
+  const [tipoConsecion, setTipoConsecion] = useState("compra");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     if (isOpen) {
@@ -98,16 +96,25 @@ export function CarModal({
         setPatente(car.patente);
         setFabricante(car.fabricante);
         setModelo(car.modelo);
-        setAnio(car.anio.toString());
+        setAnio(car.anio?.toString() || car.anio_fabricacion || "");
         setColor(car.color);
         setKilometros(car.kilometros);
-        setTipoCaja(car.tipo_caja);
-        setTipoCombustible(car.tipo_combustible);
+        setTipoCaja(
+          (car.tipo_caja === "1" || car.tipo_caja === "automatico"
+            ? "automatico"
+            : "manual") as "manual" | "automatico",
+        );
+        setTipoCombustible(
+          (car.tipo_combustible as TipoCombustible) || "nafta",
+        );
         setPrecioInfo(car.precio_info);
         setPrecioCliente(car.precio_cliente);
         setPrecioVidriera(car.precio_vidriera);
         setIdContacto(car.id_contacto || "");
-        setFechaRecibido(car.fecha_recibido || "");
+        setFechaRecibido(
+          car.fecha_recibido || car.fecha_ingreso?.split("T")[0] || "",
+        );
+        setTipoConsecion((car as any).tipo_consecion || "compra");
       } else {
         resetForm();
         if (initialData?.fechaRecibido) {
@@ -131,51 +138,60 @@ export function CarModal({
     setPrecioVidriera("");
     setIdContacto("");
     setFechaRecibido(new Date().toISOString().split("T")[0]);
+    setTipoConsecion("compra");
+    setError("");
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const user = getCurrentUser();
-    if (!user) return;
+    setError("");
+    setLoading(true);
 
-    if (car) {
-      updateCar(car.id_vehiculo, {
-        patente,
-        fabricante,
-        modelo,
-        anio: parseInt(anio),
-        color,
-        kilometros,
-        tipo_caja: tipoCaja,
-        tipo_combustible: tipoCombustible,
-        precio_info: precioInfo,
-        precio_cliente: precioCliente,
-        precio_vidriera: precioVidriera,
-        id_contacto: idContacto || undefined,
-        fecha_recibido: fechaRecibido,
-      });
-    } else {
-      saveCar({
-        id_usuario: user.id,
-        patente,
-        fabricante,
-        modelo,
-        anio: parseInt(anio),
-        color,
-        kilometros,
-        tipo_caja: tipoCaja,
-        tipo_combustible: tipoCombustible,
-        precio_info: precioInfo,
-        precio_cliente: precioCliente,
-        precio_vidriera: precioVidriera,
-        id_contacto: idContacto || undefined,
-        imagenes: [],
-        fecha_recibido: fechaRecibido,
-      });
+    try {
+      if (car) {
+        await carsApi.actualizoVehiculo({
+          id_vehiculo: car.id_vehiculo,
+          patente,
+          fabricante,
+          modelo,
+          color,
+          kilometros,
+          tipo_caja: tipoCaja,
+          tipo_combustible: tipoCombustible,
+          precio_info: precioInfo,
+          precio_cliente: precioCliente,
+          precio_vidriera: precioVidriera,
+          id_contacto: idContacto || undefined,
+          tipo_consecion: tipoConsecion,
+        });
+      } else {
+        await carsApi.registroVehiculo({
+          patente,
+          fabricante,
+          modelo,
+          color,
+          kilometros,
+          tipo_caja: tipoCaja,
+          tipo_combustible: tipoCombustible,
+          precio_info: precioInfo,
+          precio_cliente: precioCliente,
+          precio_vidriera: precioVidriera,
+          id_contacto: idContacto || undefined,
+          tipo_consecion: tipoConsecion,
+          anio_fabricacion: parseInt(anio),
+        });
+      }
+
+      onClose();
+      resetForm();
+      if (typeof window !== "undefined") {
+        window.location.reload();
+      }
+    } catch (err: any) {
+      setError(err.message || "Error al guardar el vehículo");
+    } finally {
+      setLoading(false);
     }
-
-    onClose();
-    resetForm();
   };
 
   const handleCreateContact = (e: React.FormEvent) => {
@@ -255,6 +271,21 @@ export function CarModal({
               onChange={(e) => setFechaRecibido(e.target.value)}
               className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500"
             />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-sm font-medium text-gray-700">
+              Tipo de Concesión
+            </label>
+            <select
+              value={tipoConsecion}
+              onChange={(e) => setTipoConsecion(e.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500"
+            >
+              <option value="compra">Compra</option>
+              <option value="consignacion">Consignación</option>
+              <option value="calle">Calle</option>
+            </select>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
@@ -444,6 +475,12 @@ export function CarModal({
             </button>
           </div>
 
+          {error && (
+            <div className="rounded-lg bg-red-50 p-3 text-sm text-red-600">
+              {error}
+            </div>
+          )}
+
           <div className="flex justify-end gap-3 pt-4">
             <button
               type="button"
@@ -454,9 +491,10 @@ export function CarModal({
             </button>
             <button
               type="submit"
-              className="rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700"
+              disabled={loading}
+              className="rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700 disabled:opacity-50"
             >
-              {car ? "Guardar" : "Agregar"}
+              {loading ? "Guardando..." : car ? "Guardar" : "Agregar"}
             </button>
           </div>
         </form>

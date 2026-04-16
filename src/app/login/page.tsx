@@ -27,12 +27,22 @@ export default function LoginPage() {
 
   const handleLogin = async () => {
     setError("");
+
+    if (!email || !password) {
+      setError("Por favor, complete todos los campos");
+      return;
+    }
+
     setLoading(true);
 
     try {
-      const response = await authApi.login({ email, password });
+      const result = await authApi.login({ email, clave: password });
+      console.log("Login result:", result);
+      console.log("Token saved:", localStorage.getItem("authToken"));
+      console.log("User saved:", localStorage.getItem("currentUser"));
       router.push("/");
     } catch (err: any) {
+      console.error("Login error:", err);
       setError(err.message || "Error al iniciar sesión");
     } finally {
       setLoading(false);

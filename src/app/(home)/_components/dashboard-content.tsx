@@ -22,6 +22,7 @@ import {
   generateUUID,
   saveTransaccion,
 } from "@/utils/storage";
+import { carsApi } from "@/services/api";
 import {
   Car,
   Contact,
@@ -122,10 +123,25 @@ export default function DashboardContent() {
   const [imagePreviewOpen, setImagePreviewOpen] = useState(false);
   const [previewImageIndex, setPreviewImageIndex] = useState(0);
 
-  const loadData = useCallback(() => {
-    setCars(getCars());
-    setContacts(getContacts());
-    setNotes(getNotes());
+  const loadData = useCallback(async () => {
+    try {
+      const [apiCars, localContacts, localNotes] = await Promise.all([
+        carsApi.getTodosAutos(),
+        Promise.resolve(getContacts()),
+        Promise.resolve(getNotes()),
+      ]);
+      console.log("API Cars response:", apiCars);
+      setCars(
+        Array.isArray(apiCars) && apiCars.length > 0 ? apiCars : getCars(),
+      );
+      setContacts(localContacts);
+      setNotes(localNotes);
+    } catch (error) {
+      console.error("Error loading data from API:", error);
+      setCars(getCars());
+      setContacts(getContacts());
+      setNotes(getNotes());
+    }
   }, []);
 
   useEffect(() => {
@@ -136,17 +152,23 @@ export default function DashboardContent() {
       return;
     }
     loadData();
-  }, [router, loadData]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [router]);
 
   useEffect(() => {
     if (mounted && !modalState.isOpen) {
       loadData();
     }
-  }, [modalState.isOpen, mounted, loadData, filter]);
+  }, [modalState.isOpen, mounted, filter]);
 
-  const availableCars = cars.filter((c) => c.estado === "disponible");
-  const soldCars = cars.filter((c) => c.estado === "vendido");
-  const returnedCars = cars.filter((c) => c.estado === "devuelto");
+  const availableCars = cars.filter((c) => c.activo === "s");
+  const soldCars = cars.filter((c) => c.activo === "n");
+  const returnedCars = cars.filter(
+    (c) => c.estado === "devuelto" || c.activo === "n",
+  );
+
+  const getCarYear = (car: Car) =>
+    car.anio || parseInt(car.anio_fabricacion || "0") || 0;
 
   const getCarGastos = (carId: string): number => {
     return notes
@@ -539,7 +561,7 @@ export default function DashboardContent() {
                             {car.fabricante} {car.modelo}
                           </h3>
                           <p className="text-sm text-gray-500">
-                            {car.anio} • {car.color}
+                            {getCarYear(car)} • {car.color}
                           </p>
                           <p className="text-sm text-gray-500">
                             {car.kilometros} km •{" "}
@@ -865,7 +887,7 @@ export default function DashboardContent() {
                 <option value="">Seleccionar vehículo...</option>
                 {availableCars.map((car) => (
                   <option key={car.id_vehiculo} value={car.id_vehiculo}>
-                    {car.fabricante} {car.modelo} ({car.anio})
+                    {car.fabricante} {car.modelo} ({getCarYear(car)})
                   </option>
                 ))}
               </Select>
@@ -1038,7 +1060,7 @@ export default function DashboardContent() {
                 <option value="">Seleccionar vehículo...</option>
                 {soldCars.map((car) => (
                   <option key={car.id_vehiculo} value={car.id_vehiculo}>
-                    {car.fabricante} {car.modelo} ({car.anio})
+                    {car.fabricante} {car.modelo} ({getCarYear(car)})
                   </option>
                 ))}
               </Select>
@@ -1222,7 +1244,7 @@ export default function DashboardContent() {
           carInfo={{
             fabricante: selectedCarForImages.fabricante,
             modelo: selectedCarForImages.modelo,
-            anio: selectedCarForImages.anio,
+            anio: selectedCarForImages.anio || 0,
             color: selectedCarForImages.color,
             kilometros: selectedCarForImages.kilometros,
             tipo_caja: selectedCarForImages.tipo_caja,
@@ -1251,7 +1273,7 @@ function CarForm({
   const [kilometros, setKilometros] = useState(car?.kilometros || "");
   const [tipoCaja, setTipoCaja] = useState(car?.tipo_caja || "automatico");
   const [tipoCombustible, setTipoCombustible] = useState<TipoCombustible>(
-    car?.tipo_combustible || "nafta",
+    (car?.tipo_combustible as TipoCombustible) || "nafta",
   );
   const [precioInfo, setPrecioInfo] = useState(car?.precio_info || "");
   const [precioCliente, setPrecioCliente] = useState(car?.precio_cliente || "");
@@ -1696,10 +1718,10 @@ function NoteForm({
         >
           <option value="">Sin vehículo</option>
           {getCars()
-            .filter((c) => c.estado === "disponible")
+            .filter((c) => c.activo === "s" || c.estado === "disponible")
             .map((c) => (
               <option key={c.id_vehiculo} value={c.id_vehiculo}>
-                {c.fabricante} {c.modelo} ({c.anio})
+                {c.fabricante} {c.modelo} ({c.anio_fabricacion || c.anio || ""})
               </option>
             ))}
         </Select>
