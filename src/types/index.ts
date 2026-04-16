@@ -30,17 +30,18 @@ export type TipoCombustible = "nafta" | "diesel" | "gnc" | "electrico";
 
 export interface Contact {
   id: string;
+  id_contacto?: string;
   id_usuario: string;
   nombre_completo: string;
   email: string;
   telefono: string;
-  cuil: string;
-  fecha_nacimiento: string;
-  intencion: IntencionContacto;
+  cuil?: string;
+  fecha_nacimiento?: string;
+  intencion?: IntencionContacto;
   tipo_venta?: TipoVenta;
   id_vehiculo_interes?: string;
-  fecha_creacion: string;
-  fecha_modificacion: string;
+  fecha_creacion?: string;
+  fecha_modificacion?: string;
 }
 
 export type IntencionContacto = "ninguna" | "vender" | "comprar" | "buscando";

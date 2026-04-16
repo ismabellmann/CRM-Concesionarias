@@ -22,7 +22,7 @@ import {
   generateUUID,
   saveTransaccion,
 } from "@/utils/storage";
-import { carsApi } from "@/services/api";
+import { carsApi, contactsApi } from "@/services/api";
 import {
   Car,
   Contact,
@@ -125,16 +125,17 @@ export default function DashboardContent() {
 
   const loadData = useCallback(async () => {
     try {
-      const [apiCars, localContacts, localNotes] = await Promise.all([
+      const [apiCars, apiContacts, localNotes] = await Promise.all([
         carsApi.getTodosAutos(),
-        Promise.resolve(getContacts()),
+        contactsApi.getContacts(),
         Promise.resolve(getNotes()),
       ]);
       console.log("API Cars response:", apiCars);
+      console.log("API Contacts response:", apiContacts);
       setCars(
         Array.isArray(apiCars) && apiCars.length > 0 ? apiCars : getCars(),
       );
-      setContacts(localContacts);
+      setContacts(Array.isArray(apiContacts) ? apiContacts : getContacts());
       setNotes(localNotes);
     } catch (error) {
       console.error("Error loading data from API:", error);
@@ -1285,46 +1286,53 @@ function CarForm({
       initialData?.fechaRecibido ||
       new Date().toISOString().split("T")[0],
   );
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const user = getCurrentUser();
-    if (!user) return;
+    setLoading(true);
 
-    if (car) {
-      updateCar(car.id_vehiculo, {
-        patente,
-        fabricante,
-        modelo,
-        anio: parseInt(anio),
-        color,
-        kilometros,
-        tipo_caja: tipoCaja as "manual" | "automatico",
-        tipo_combustible: tipoCombustible,
-        precio_info: precioInfo,
-        precio_cliente: precioCliente,
-        precio_vidriera: precioVidriera,
-        fecha_recibido: fechaRecibido,
-      });
-    } else {
-      saveCar({
-        id_usuario: user.id,
-        patente,
-        fabricante,
-        modelo,
-        anio: parseInt(anio),
-        color,
-        kilometros,
-        tipo_caja: tipoCaja as "manual" | "automatico",
-        tipo_combustible: tipoCombustible,
-        precio_info: precioInfo,
-        precio_cliente: precioCliente,
-        precio_vidriera: precioVidriera,
-        imagenes: [],
-        fecha_recibido: fechaRecibido,
-      });
+    try {
+      if (car) {
+        await carsApi.actualizoVehiculo({
+          id_vehiculo: car.id_vehiculo,
+          patente,
+          fabricante,
+          modelo,
+          color,
+          kilometros,
+          tipo_caja: tipoCaja === "automatico" ? "1" : "0",
+          tipo_combustible: tipoCombustible,
+          precio_info: precioInfo,
+          precio_cliente: precioCliente,
+          precio_vidriera: precioVidriera,
+          tipo_consecion: "compra",
+        });
+      } else {
+        const payload = {
+          patente,
+          fabricante,
+          modelo,
+          color,
+          kilometros,
+          tipo_caja: tipoCaja === "automatico" ? "1" : "0",
+          tipo_combustible: tipoCombustible,
+          precio_info: precioInfo,
+          precio_cliente: precioCliente,
+          precio_vidriera: precioVidriera,
+          tipo_consecion: "compra",
+          anio_fabricacion: anio ? parseInt(anio) : new Date().getFullYear(),
+        };
+        console.log("Payload registroVehiculo:", payload);
+        await carsApi.registroVehiculo(payload);
+      }
+      window.location.reload();
+    } catch (error) {
+      console.error("Error guardando vehículo:", error);
+    } finally {
+      setLoading(false);
+      onClose();
     }
-    onClose();
   };
 
   return (

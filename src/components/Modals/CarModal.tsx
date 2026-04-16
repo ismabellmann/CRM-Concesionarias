@@ -156,7 +156,7 @@ export function CarModal({
           modelo,
           color,
           kilometros,
-          tipo_caja: tipoCaja,
+          tipo_caja: tipoCaja === "automatico" ? "1" : "0",
           tipo_combustible: tipoCombustible,
           precio_info: precioInfo,
           precio_cliente: precioCliente,
@@ -165,20 +165,23 @@ export function CarModal({
           tipo_consecion: tipoConsecion,
         });
       } else {
+        const anioFabricacion = anio
+          ? parseInt(anio)
+          : new Date().getFullYear();
         await carsApi.registroVehiculo({
           patente,
           fabricante,
           modelo,
           color,
           kilometros,
-          tipo_caja: tipoCaja,
+          tipo_caja: tipoCaja === "automatico" ? "1" : "0",
           tipo_combustible: tipoCombustible,
           precio_info: precioInfo,
           precio_cliente: precioCliente,
           precio_vidriera: precioVidriera,
           id_contacto: idContacto || undefined,
           tipo_consecion: tipoConsecion,
-          anio_fabricacion: parseInt(anio),
+          anio_fabricacion: anioFabricacion,
         });
       }
 
