@@ -9,6 +9,7 @@ import {
   updateNote,
 } from "@/utils/storage";
 import { Contact, Car, Note, TipoNota } from "@/types";
+import { notesApi } from "@/services/api/notes";
 
 interface NoteModalProps {
   isOpen: boolean;
@@ -56,13 +57,12 @@ export function NoteModal({
     }
   }, [isOpen, note, preselectedCarId, preselectedContactId]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const user = getCurrentUser();
     if (!user) return;
 
     const noteData = {
-      id_usuario: user.id,
       contenido,
       tipo_nota: tipoNota,
       monto: tipoNota === "gasto" ? monto : undefined,
@@ -70,10 +70,19 @@ export function NoteModal({
       id_vehiculo: idVehiculo || undefined,
     };
 
-    if (note) {
-      updateNote(note.id, noteData);
-    } else {
-      saveNote(noteData);
+    try {
+      if (note) {
+        await notesApi.updateNote(note.id, noteData);
+      } else {
+        await notesApi.createNote(noteData);
+      }
+
+      saveNote({
+        id_usuario: user.id,
+        ...noteData,
+      });
+    } catch (error) {
+      console.error("Error saving note:", error);
     }
 
     onClose();

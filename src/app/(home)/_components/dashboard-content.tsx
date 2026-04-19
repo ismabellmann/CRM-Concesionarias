@@ -574,6 +574,12 @@ export default function DashboardContent() {
                             <span className="font-bold text-green-600">
                               {formatMoney(car.precio_vidriera)}
                             </span>
+                            {car.moneda === 0 && (
+                              <span className="text-xs text-blue-600">U$D</span>
+                            )}
+                            {car.moneda === 1 && (
+                              <span className="text-xs text-green-600">AR$</span>
+                            )}
                             {getCarGastos(car.id_vehiculo) > 0 && (
                               <span className="text-grey-300 flex items-center gap-1 text-sm">
                                 <Minus className="size-3" />
@@ -1281,6 +1287,7 @@ function CarForm({
   const [precioVidriera, setPrecioVidriera] = useState(
     car?.precio_vidriera || "",
   );
+  const [moneda, setMoneda] = useState<0 | 1>(car?.moneda ?? 1);
   const [fechaRecibido, setFechaRecibido] = useState(
     car?.fecha_recibido ||
       initialData?.fechaRecibido ||
@@ -1306,6 +1313,7 @@ function CarForm({
           precio_info: precioInfo,
           precio_cliente: precioCliente,
           precio_vidriera: precioVidriera,
+          moneda,
           tipo_consecion: "compra",
         });
       } else {
@@ -1320,6 +1328,7 @@ function CarForm({
           precio_info: precioInfo,
           precio_cliente: precioCliente,
           precio_vidriera: precioVidriera,
+          moneda,
           tipo_consecion: "compra",
           anio_fabricacion: anio ? parseInt(anio) : new Date().getFullYear(),
         };
@@ -1337,25 +1346,28 @@ function CarForm({
 
   return (
     <form onSubmit={handleSubmit} className="grid gap-4 py-4">
-      <div className="grid gap-2">
-        <Label htmlFor="patente">Patente</Label>
-        <Input
-          id="patente"
-          value={patente}
-          onChange={(e) => setPatente(e.target.value.toUpperCase())}
-          required
-          placeholder="ABC 123"
-          maxLength={7}
-        />
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="fechaRecibido">Fecha de Recibido</Label>
-        <Input
-          id="fechaRecibido"
-          type="date"
-          value={fechaRecibido}
-          onChange={(e) => setFechaRecibido(e.target.value)}
-        />
+      <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-2">
+          <Label htmlFor="patente">Patente</Label>
+          <Input
+            id="patente"
+            value={patente}
+            onChange={(e) => setPatente(e.target.value.toUpperCase())}
+            required
+            placeholder="ABC 123"
+            maxLength={7}
+            className="uppercase font-mono"
+          />
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="fechaRecibido">Fecha de Recibido</Label>
+          <Input
+            id="fechaRecibido"
+            type="date"
+            value={fechaRecibido}
+            onChange={(e) => setFechaRecibido(e.target.value)}
+          />
+        </div>
       </div>
       <div className="grid grid-cols-2 gap-4">
         <div className="grid gap-2">
@@ -1470,13 +1482,25 @@ function CarForm({
         </div>
         <div className="grid gap-2">
           <Label htmlFor="precioVidriera">Precio Vidriera</Label>
-          <Input
-            id="precioVidriera"
-            value={precioVidriera}
-            onChange={(e) => setPrecioVidriera(e.target.value)}
-            required
-            placeholder="$28000"
-          />
+          <div className="flex gap-2">
+            <Input
+              id="precioVidriera"
+              value={precioVidriera}
+              onChange={(e) => setPrecioVidriera(e.target.value)}
+              required
+              placeholder="$28000"
+              className="flex-1"
+            />
+            <select
+              id="moneda"
+              value={moneda}
+              onChange={(e) => setMoneda(parseInt(e.target.value) as 0 | 1)}
+              className="rounded border border-gray-300 px-2 text-sm"
+            >
+              <option value={1}>AR$</option>
+              <option value={0}>U$D</option>
+            </select>
+          </div>
         </div>
       </div>
       <DialogFooter className="mt-4">

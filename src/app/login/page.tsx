@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authApi } from "@/services/api";
+import { dolarApi } from "@/services/api/dolar";
 
 interface User {
   id: string;
@@ -40,6 +41,14 @@ export default function LoginPage() {
       console.log("Login result:", result);
       console.log("Token saved:", localStorage.getItem("authToken"));
       console.log("User saved:", localStorage.getItem("currentUser"));
+
+      try {
+        await dolarApi.saveToStorage();
+        console.log("Dolar values saved to localStorage");
+      } catch (dolarError) {
+        console.warn("Could not fetch dolar values:", dolarError);
+      }
+
       router.push("/");
     } catch (err: any) {
       console.error("Login error:", err);

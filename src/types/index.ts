@@ -13,6 +13,7 @@ export interface Car {
   precio_info: string;
   precio_cliente: string;
   precio_vidriera: string;
+  moneda?: 0 | 1;
   id_contacto?: string;
   estado?: CarEstado;
   activo?: "s" | "n";
@@ -37,6 +38,7 @@ export interface Contact {
   telefono: string;
   cuil?: string;
   fecha_nacimiento?: string;
+  fecha_nac?: string;
   intencion?: IntencionContacto;
   tipo_venta?: TipoVenta;
   id_vehiculo_interes?: string;

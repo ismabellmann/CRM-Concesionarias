@@ -18,6 +18,63 @@ import {
   TipoCombustible,
   TIPO_VENTA_OPCIONES,
 } from "@/types";
+import { contactsApi } from "@/services/api/contacts";
+
+const formatPhoneDisplay = (value: string, showPlus: boolean = true): string => {
+  const digits = value.replace(/\D/g, "");
+  if (!digits) return "";
+
+  const countryCode = "54";
+  let formatted = showPlus ? "+" : "";
+
+  if (digits.startsWith(countryCode)) {
+    const rest = digits.slice(countryCode.length);
+    if (rest.length <= 2) {
+      formatted += rest;
+    } else if (rest.length <= 5) {
+      formatted += rest.slice(0, 2) + " " + rest.slice(2);
+    } else {
+      formatted += rest.slice(0, 2) + " " + rest.slice(2, 5) + " " + rest.slice(5);
+    }
+  } else if (digits.length > 0) {
+    if (digits.length <= 2) {
+      formatted += digits;
+    } else if (digits.length <= 5) {
+      formatted += digits.slice(0, 2) + " " + digits.slice(2);
+    } else {
+      formatted +=
+        digits.slice(0, 2) + " " + digits.slice(2, 5) + " " + digits.slice(5);
+    }
+  }
+
+  return formatted;
+};
+
+const formatPhoneForDB = (value: string): string => {
+  return value.replace(/\D/g, "");
+};
+
+const formatDateForDisplay = (dateStr: string): string => {
+  if (!dateStr) return "";
+  const datePart = dateStr.split(" ")[0].split("T")[0];
+  if (!datePart.includes("/")) {
+    const [year, month, day] = datePart.split("-");
+    if (year && month && day) {
+      return `${day}/${month}/${year}`;
+    }
+  }
+  return dateStr;
+};
+
+const formatDateForDB = (dateStr: string): string => {
+  if (!dateStr) return "";
+  if (dateStr.includes("-")) return dateStr;
+  const [day, month, year] = dateStr.split("/");
+  if (year) {
+    return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+  }
+  return dateStr;
+};
 
 interface ContactModalProps {
   isOpen: boolean;
@@ -69,6 +126,7 @@ export function ContactModal({
     new Date().toISOString().split("T")[0],
   );
   const [showCarForm, setShowCarForm] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -76,10 +134,11 @@ export function ContactModal({
       if (contact) {
         setNombreCompleto(contact.nombre_completo);
         setEmail(contact.email);
-        setTelefono(contact.telefono);
-        setCuil(contact.cuil);
-        setFechaNacimiento(contact.fecha_nacimiento);
-        setIntencion(contact.intencion);
+        setTelefono(contact.telefono ? formatPhoneDisplay(contact.telefono) : "");
+        setCuil(contact.cuil || "");
+        const birthDate = contact.fecha_nacimiento || contact.fecha_nac || "";
+        setFechaNacimiento(birthDate ? formatDateForDisplay(birthDate) : "");
+        setIntencion(contact.intencion || "ninguna");
         setTipoVenta(contact.tipo_venta || "directa");
         setVehiculoSeleccionado(null);
       } else {
@@ -114,85 +173,116 @@ export function ContactModal({
     setCarFechaRecibido(new Date().toISOString().split("T")[0]);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const user = getCurrentUser();
     if (!user) return;
 
-    if (contact) {
-      updateContact(contact.id, {
-        nombre_completo: nombreCompleto,
-        email,
-        telefono,
-        cuil: cuil,
-        fecha_nacimiento: fechaNacimiento,
-        intencion,
-        tipo_venta: intencion === "vender" ? tipoVenta : undefined,
-        id_vehiculo_interes:
-          intencion === "comprar"
-            ? vehiculoSeleccionado?.id_vehiculo
-            : undefined,
-      });
-    } else {
-      const savedContact = saveContact({
-        id_usuario: user.id,
-        nombre_completo: nombreCompleto,
-        email,
-        telefono,
-        cuil: cuil,
-        fecha_nacimiento: fechaNacimiento,
-        intencion,
-        tipo_venta: intencion === "vender" ? tipoVenta : undefined,
-        id_vehiculo_interes:
-          intencion === "comprar"
-            ? vehiculoSeleccionado?.id_vehiculo
-            : undefined,
-      });
+    setIsSubmitting(true);
 
-      if (intencion === "vender" && showCarForm) {
-        const savedCar = saveCar({
-          id_usuario: user.id,
-          patente: carPatente,
-          fabricante: carFabricante,
-          modelo: carModelo,
-          anio: parseInt(carAnio) || new Date().getFullYear(),
-          color: carColor,
-          kilometros: carKilometros,
-          tipo_caja: carTipoCaja,
-          tipo_combustible: carTipoCombustible,
-          precio_info: carPrecioInfo,
-          precio_cliente: carPrecioCliente,
-          precio_vidriera: carPrecioVidriera,
-          fecha_recibido: carFechaRecibido,
-          imagenes: [],
+    const phoneForDB = formatPhoneForDB(telefono);
+    const fechaNacDB = formatDateForDB(fechaNacimiento);
+
+    try {
+      if (contact) {
+        await contactsApi.updateContact(contact.id_contacto || contact.id, {
+          nombre_completo: nombreCompleto,
+          email,
+          telefono: phoneForDB,
+          cuil: cuil,
+          fecha_nac: fechaNacDB,
+          intencion,
+          tipo_venta: intencion === "vender" ? tipoVenta : undefined,
+          id_vehiculo_interes:
+            intencion === "comprar"
+              ? vehiculoSeleccionado?.id_vehiculo
+              : undefined,
+        });
+      } else {
+        const savedContact = await contactsApi.createContact({
+          nombre_completo: nombreCompleto,
+          email,
+          telefono: phoneForDB,
+          cuil: cuil,
+          fecha_nac: fechaNacDB,
+          intencion,
+          tipo_venta: intencion === "vender" ? tipoVenta : undefined,
+          id_vehiculo_interes:
+            intencion === "comprar"
+              ? vehiculoSeleccionado?.id_vehiculo
+              : undefined,
         });
 
-        updateCar(savedCar.id_vehiculo, { disponible: 2 });
+        const savedContactWithId = {
+          ...savedContact,
+          id_contacto: savedContact.id_contacto,
+        };
+
+        saveContact({
+          id_usuario: user.id,
+          nombre_completo: nombreCompleto,
+          email,
+          telefono: phoneForDB,
+          cuil: cuil,
+          fecha_nacimiento: fechaNacDB,
+          intencion,
+          tipo_venta: intencion === "vender" ? tipoVenta : undefined,
+          id_vehiculo_interes:
+            intencion === "comprar"
+              ? vehiculoSeleccionado?.id_vehiculo
+              : undefined,
+        });
+
+        if (intencion === "vender" && showCarForm) {
+          const savedCar = saveCar({
+            id_usuario: user.id,
+            patente: carPatente,
+            fabricante: carFabricante,
+            modelo: carModelo,
+            anio: parseInt(carAnio) || new Date().getFullYear(),
+            color: carColor,
+            kilometros: carKilometros,
+            tipo_caja: carTipoCaja,
+            tipo_combustible: carTipoCombustible,
+            precio_info: carPrecioInfo,
+            precio_cliente: carPrecioCliente,
+            precio_vidriera: carPrecioVidriera,
+            fecha_recibido: carFechaRecibido,
+            imagenes: [],
+            id_contacto: savedContact.id_contacto,
+          });
+
+          updateCar(savedCar.id_vehiculo, { disponible: 2 });
+
+          onClose();
+          resetForm();
+          setIsSubmitting(false);
+          return;
+        } else if (intencion === "vender") {
+          setShowVentaModal(true);
+          setIsSubmitting(false);
+          return;
+        } else if (intencion === "comprar" && vehiculoSeleccionado) {
+          setShowCompraModal(true);
+          setIsSubmitting(false);
+          return;
+        } else if (intencion === "buscando") {
+          setShowBusquedaModal(true);
+          setIsSubmitting(false);
+          return;
+        }
 
         if (onContactCreated) {
-          onContactCreated(savedContact);
+          onContactCreated(savedContactWithId);
         }
-        onClose();
-        resetForm();
-        return;
-      } else if (intencion === "vender") {
-        setShowVentaModal(true);
-        return;
-      } else if (intencion === "comprar" && vehiculoSeleccionado) {
-        setShowCompraModal(true);
-        return;
-      } else if (intencion === "buscando") {
-        setShowBusquedaModal(true);
-        return;
       }
-
-      if (onContactCreated) {
-        onContactCreated(savedContact);
-      }
+    } catch (error) {
+      console.error("Error creating contact:", error);
     }
 
     onClose();
     resetForm();
+    setIsSubmitting(false);
   };
 
   const handleVentaComplete = () => {
@@ -291,8 +381,8 @@ export function ContactModal({
               </label>
               <input
                 type="tel"
-                value={telefono}
-                onChange={(e) => setTelefono(e.target.value)}
+                value={formatPhoneDisplay(telefono)}
+                onChange={(e) => setTelefono(e.target.value.replace(/\D/g, ""))}
                 required
                 className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500"
                 placeholder="+54 11 1234 5678"
@@ -319,10 +409,21 @@ export function ContactModal({
                 Fecha de Nacimiento
               </label>
               <input
-                type="date"
-                value={fechaNacimiento}
-                onChange={(e) => setFechaNacimiento(e.target.value)}
+                type="text"
+                value={formatDateForDisplay(fechaNacimiento)}
+                onChange={(e) => {
+                  let value = e.target.value.replace(/[^\d/]/g, "");
+                  if (value.length === 2 && !value.includes("/")) {
+                    value = value + "/";
+                  } else if (value.length === 5 && value.split("/").length === 2) {
+                    value = value + "/";
+                  } else if (value.length > 10) {
+                    value = value.slice(0, 10);
+                  }
+                  setFechaNacimiento(value);
+                }}
                 className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500"
+                placeholder="dd/mm/aaaa"
               />
             </div>
           </div>
