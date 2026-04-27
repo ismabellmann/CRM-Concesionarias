@@ -23,6 +23,7 @@ import {
   saveTransaccion,
 } from "@/utils/storage";
 import { carsApi, contactsApi } from "@/services/api";
+import { carsApi as vehiclesApi } from "@/services/api/vehicles";
 import {
   Car,
   Contact,
@@ -63,11 +64,15 @@ import {
   Image,
   TrendingDown,
   Minus,
+  Upload,
+  FileSpreadsheet,
+  ArrowUpDown,
 } from "lucide-react";
 import { formatMoney } from "@/lib/format-number";
+import { SortFilterModal } from "@/components/Modals/SortFilterModal";
 import { ImageUploadModal, ImagePreviewModal } from "@/components/image-modal";
 
-type CategoryFilter = "todos" | "vehiculos" | "contactos" | "notas";
+type CategoryFilter = "todos" | "vehiculos" | "contactos" | "notas" | "vendidas";
 
 export default function DashboardContent() {
   const router = useRouter();
@@ -76,6 +81,7 @@ export default function DashboardContent() {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
   const [filter, setFilter] = useState<CategoryFilter>("todos");
+  const [showVendidas, setShowVendidas] = useState(false);
   const [selectedCar, setSelectedCar] = useState<Car | null>(null);
   const [carPopoverOpen, setCarPopoverOpen] = useState(false);
   const [modalState, setModalState] = useState<{
@@ -123,6 +129,22 @@ export default function DashboardContent() {
   const [imagePreviewOpen, setImagePreviewOpen] = useState(false);
   const [previewImageIndex, setPreviewImageIndex] = useState(0);
 
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
+  const [importLoading, setImportLoading] = useState(false);
+  const [importError, setImportError] = useState("");
+  const [importSuccess, setImportSuccess] = useState("");
+  const [parsedVehicles, setParsedVehicles] = useState<any[]>([]);
+  const [fileName, setFileName] = useState("");
+  const [importSold, setImportSold] = useState(false);
+
+  const [sortFilterOpen, setSortFilterOpen] = useState(false);
+  const [sortField, setSortField] = useState<string>("");
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
+  const [priceMin, setPriceMin] = useState("");
+  const [priceMax, setPriceMax] = useState("");
+  const [kmMin, setKmMin] = useState("");
+  const [kmMax, setKmMax] = useState("");
+
   const loadData = useCallback(async () => {
     try {
       const [apiCars, apiContacts, localNotes] = await Promise.all([
@@ -168,8 +190,137 @@ export default function DashboardContent() {
     (c) => c.estado === "devuelto" || c.activo === "n",
   );
 
+  const filteredCars = availableCars
+    .filter((c) => {
+      if (priceMin && parseFloat(c.precio_vidriera || "0") < parseFloat(priceMin)) return false;
+      if (priceMax && parseFloat(c.precio_vidriera || "0") > parseFloat(priceMax)) return false;
+      if (kmMin && parseInt(c.kilometros || "0") < parseInt(kmMin)) return false;
+      if (kmMax && parseInt(c.kilometros || "0") > parseInt(kmMax)) return false;
+      return true;
+    })
+    .sort((a, b) => {
+      if (!sortField) return 0;
+      let aVal = (a as any)[sortField] || "";
+      let bVal = (b as any)[sortField] || "";
+      if (sortField === "precio_vidriera" || sortField === "kilometros" || sortField === "anio") {
+        aVal = parseFloat(String(aVal)) || 0;
+        bVal = parseFloat(String(bVal)) || 0;
+      }
+      if (sortDirection === "asc") {
+        return aVal > bVal ? 1 : -1;
+      }
+      return aVal < bVal ? 1 : -1;
+    });
+
   const getCarYear = (car: Car) =>
     car.anio || parseInt(car.anio_fabricacion || "0") || 0;
+
+  interface VehicleCsvRow {
+    patente: string;
+    fabricante: string;
+    modelo: string;
+    color: string;
+    tipo_caja: string;
+    precio_info: string;
+    precio_vidriera: string;
+    precio_cliente: string;
+    tipo_combustible: string;
+    tipo_consecion: string;
+    kilometros: string;
+    anio_fabricacion: number;
+    tipos_precios: number;
+  }
+
+  function parseCSV(csvText: string): VehicleCsvRow[] {
+    const lines = csvText.trim().split("\n");
+    if (lines.length < 2) return [];
+    const headers = lines[0].split(",").map((h) => h.trim());
+    const rows: VehicleCsvRow[] = [];
+    for (let i = 1; i < lines.length; i++) {
+      const values = lines[i].split(",").map((v) => v.trim());
+      if (values.length !== headers.length) continue;
+      const row: Record<string, string> = {};
+      headers.forEach((header, index) => {
+        row[header] = values[index];
+      });
+      rows.push({
+        patente: row.patente || "",
+        fabricante: row.fabricante || "",
+        modelo: row.modelo || "",
+        color: row.color || "",
+        tipo_caja: row.tipo_caja || "manual",
+        precio_info: row.precio_info || "0",
+        precio_vidriera: row.precio_vidriera || "0",
+        precio_cliente: row.precio_cliente || "0",
+        tipo_combustible: row.tipo_combustible || "nafta",
+        tipo_consecion: row.tipo_consecion || "concesionario",
+        kilometros: row.kilometros || "0",
+        anio_fabricacion: parseInt(row.anio_fabricacion) || new Date().getFullYear(),
+        tipos_precios: parseInt(row.tipos_precios) || 0,
+      });
+    }
+    return rows;
+  }
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setFileName(file.name);
+    setImportError("");
+    setImportSuccess("");
+    try {
+      const text = await file.text();
+      const vehicles = parseCSV(text);
+      if (vehicles.length === 0) {
+        setImportError("No se encontraron vehículos en el archivo CSV");
+        return;
+      }
+      setParsedVehicles(vehicles);
+    } catch (err) {
+      setImportError("Error al leer el archivo CSV");
+    }
+  };
+
+  const handleImport = async () => {
+    if (parsedVehicles.length === 0) return;
+    setImportLoading(true);
+    setImportError("");
+    setImportSuccess("");
+    try {
+      const vehiclesToImport = parsedVehicles.map((v) => ({
+        ...v,
+        activo: importSold ? "n" : "s",
+      }));
+      const result = await vehiclesApi.registroMultiplesVehiculos(vehiclesToImport);
+      const insertedCount = result.inserted?.length || 0;
+      const errorCount = result.errors?.length || 0;
+      if (errorCount > 0) {
+        setImportError(
+          `Se importaron ${insertedCount} vehículos. ${errorCount} errores: ${result.errors
+            .map((e: any) => e.error)
+            .join(", ")}`
+        );
+      } else {
+        setImportSuccess(`Se importaron ${insertedCount} vehículos exitosamente`);
+      }
+      setParsedVehicles([]);
+      setFileName("");
+      loadData();
+    } catch (err: any) {
+      setImportError(err.message || "Error al importar vehículos");
+    } finally {
+      setImportLoading(false);
+    }
+  };
+
+  const handleImportClose = () => {
+    setImportDialogOpen(false);
+    setParsedVehicles([]);
+    setFileName("");
+    setImportError("");
+    setImportSuccess("");
+    setImportSold(false);
+  };
 
   const getCarGastos = (carId: string): number => {
     return notes
@@ -362,12 +513,6 @@ export default function DashboardContent() {
     );
   }
 
-  const filteredCars =
-    filter === "vehiculos"
-      ? availableCars
-      : filter === "todos"
-        ? availableCars
-        : [];
   const filteredContacts =
     filter === "contactos" ? contacts : filter === "todos" ? contacts : [];
   const filteredNotes =
@@ -475,6 +620,19 @@ export default function DashboardContent() {
           </div>
         </button>
 
+        <div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-dark">
+          <input
+            type="checkbox"
+            id="showVendidas"
+            checked={showVendidas}
+            onChange={(e) => setShowVendidas(e.target.checked)}
+            className="rounded border-gray-3"
+          />
+          <label htmlFor="showVendidas" className="text-sm font-medium text-gray-500">
+            Mostrar vendidas ({soldCars.length})
+          </label>
+        </div>
+
         <div className="rounded-xl border border-yellow-200 bg-yellow-50 p-4 dark:border-yellow-800 dark:bg-yellow-900/20">
           <div className="flex items-center justify-between">
             <div>
@@ -533,16 +691,45 @@ export default function DashboardContent() {
           <RotateCcw className="size-4" />
           <span>Declarar Devolución</span>
         </Button>
+        <Button
+          variant="outline"
+          className="gap-2 border-gray-300 text-gray-600 hover:bg-gray-50"
+          onClick={() => setImportDialogOpen(true)}
+        >
+          <Upload className="size-4" />
+          <span>Importar</span>
+        </Button>
+        <Button
+          variant="outline"
+          className="gap-2 border-gray-300 text-gray-600 hover:bg-gray-50"
+          onClick={() => setSortFilterOpen(true)}
+        >
+          <ArrowUpDown className="size-4" />
+          <span>Filtrar</span>
+        </Button>
       </div>
 
+      <SortFilterModal
+        isOpen={sortFilterOpen}
+        onClose={() => setSortFilterOpen(false)}
+        type="vehiculos"
+        currentSort={sortField}
+        currentDirection={sortDirection}
+        onViewChange={() => {}}
+        onSortChange={(field, direction) => {
+          setSortField(field);
+          setSortDirection(direction);
+        }}
+      />
+
       {(filter === "todos" || filter === "vehiculos") &&
-        availableCars.length > 0 && (
+        filteredCars.length > 0 && (
           <div className="mt-8">
             <h2 className="mb-4 text-xl font-bold text-gray-900 dark:text-white">
               Vehículos Disponibles ({availableCars.length})
             </h2>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-              {availableCars.map((car) => (
+              {filteredCars.map((car) => (
                 <Popover
                   key={car.id_vehiculo}
                   open={
@@ -721,6 +908,84 @@ export default function DashboardContent() {
           </div>
         )}
 
+      {(filter === "todos" || filter === "vehiculos") && showVendidas && soldCars.length > 0 && (
+          <div className="mt-8">
+            <h2 className="mb-4 text-xl font-bold text-gray-900 dark:text-white">
+              Vehículos Vendidos ({soldCars.length})
+            </h2>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+              {soldCars.map((car) => (
+                <Popover
+                  key={car.id_vehiculo}
+                  open={
+                    carPopoverOpen &&
+                    selectedCar?.id_vehiculo === car.id_vehiculo
+                  }
+                  onOpenChange={(open) => {
+                    setCarPopoverOpen(open);
+                    setSelectedCar(open ? car : null);
+                  }}
+                >
+                  <PopoverTrigger asChild>
+                    <Card className="cursor-pointer p-4 hover:shadow-lg">
+                      <div className="flex items-center justify-between gap-4">
+                        <div className="flex-1">
+                          <h3 className="font-semibold text-gray-900 dark:text-white">
+                            {car.fabricante} {car.modelo}
+                          </h3>
+                          <p className="text-sm text-gray-500">
+                            {getCarYear(car)} • {car.color}
+                          </p>
+                          <p className="text-sm text-gray-500">
+                            {car.kilometros} km
+                          </p>
+                          <div className="mt-1 flex items-center gap-2">
+                            <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
+                              Vendido
+                            </span>
+                          </div>
+                        </div>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedCar(car);
+                            setCarModalState({
+                              isOpen: true,
+                              car: car,
+                            });
+                          }}
+                        >
+                          <Edit className="size-4" />
+                        </Button>
+                      </div>
+                    </Card>
+                  </PopoverTrigger>
+                  <PopoverContent>
+                    <div className="flex flex-col gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setSelectedCar(car);
+                          setCarModalState({
+                            isOpen: true,
+                            car: car,
+                          });
+                        }}
+                      >
+                        <Edit className="size-4" />
+                        Editar
+                      </Button>
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              ))}
+            </div>
+          </div>
+        )}
+
       {(filter === "todos" || filter === "notas") &&
         notes.filter((n) => !n.oculta).length > 0 && (
           <div className="mt-8">
@@ -892,7 +1157,7 @@ export default function DashboardContent() {
                 }}
               >
                 <option value="">Seleccionar vehículo...</option>
-                {availableCars.map((car) => (
+                {filteredCars.map((car) => (
                   <option key={car.id_vehiculo} value={car.id_vehiculo}>
                     {car.fabricante} {car.modelo} ({getCarYear(car)})
                   </option>
@@ -1225,6 +1490,133 @@ export default function DashboardContent() {
               Declarar Devolución
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={importDialogOpen} onOpenChange={handleImportClose}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileSpreadsheet className="size-5" />
+              Importar Vehículos
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <a
+                href="/plantilla_vehiculos.csv"
+                download
+                className="text-sm text-primary hover:underline"
+              >
+                Descargar plantilla
+              </a>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={importSold}
+                  onChange={(e) => setImportSold(e.target.checked)}
+                  className="rounded border-gray-3"
+                />
+                Vehículos vendidos
+              </label>
+            </div>
+
+            <div className="relative block w-full rounded-xl border border-dashed border-gray-4 bg-gray-2 hover:border-primary dark:border-dark-3 dark:bg-dark-2">
+              <input
+                type="file"
+                id="csvFileImport"
+                accept=".csv"
+                onChange={handleFileChange}
+                className="absolute inset-0 w-full cursor-pointer opacity-0"
+              />
+
+              <label
+                htmlFor="csvFileImport"
+                className="flex cursor-pointer flex-col items-center justify-center p-6"
+              >
+                <Upload className="mb-2 size-8 text-gray-4" />
+                <p className="text-sm font-medium">
+                  <span className="text-primary"> click to upload</span> or drag
+                  and drop
+                </p>
+                <p className="text-xs text-gray-4">CSV (max 5MB)</p>
+              </label>
+            </div>
+
+            {fileName && (
+              <div className="rounded-lg bg-gray-2 p-3 dark:bg-dark-2">
+                <p className="text-sm font-medium">
+                  Archivo: <span className="text-primary">{fileName}</span>
+                </p>
+                <p className="text-sm text-gray-5">
+                  Vehículos detectados: {parsedVehicles.length}
+                </p>
+              </div>
+            )}
+
+            {parsedVehicles.length > 0 && (
+              <div className="max-h-40 overflow-auto rounded-lg border border-gray-3 text-sm dark:border-dark-3">
+                <table className="w-full">
+                  <thead className="bg-gray-2 dark:bg-dark-2">
+                    <tr>
+                      <th className="px-2 py-1 text-left">Patente</th>
+                      <th className="px-2 py-1 text-left">Fabricante</th>
+                      <th className="px-2 py-1 text-left">Modelo</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {parsedVehicles.slice(0, 5).map((v, i) => (
+                      <tr
+                        key={i}
+                        className="border-t border-gray-3 dark:border-dark-3"
+                      >
+                        <td className="px-2 py-1">{v.patente}</td>
+                        <td className="px-2 py-1">{v.fabricante}</td>
+                        <td className="px-2 py-1">{v.modelo}</td>
+                      </tr>
+                    ))}
+                    {parsedVehicles.length > 5 && (
+                      <tr>
+                        <td
+                          colSpan={3}
+                          className="px-2 py-1 text-center text-gray-4"
+                        >
+                          ...y {parsedVehicles.length - 5} más
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {importError && (
+              <div className="rounded bg-red-1 p-3 text-sm text-red-2 dark:bg-red-dark-1">
+                {importError}
+              </div>
+            )}
+
+            {importSuccess && (
+              <div className="rounded bg-green-1 p-3 text-sm text-green-2 dark:bg-green-dark-1">
+                {importSuccess}
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={handleImportClose}>
+                Cerrar
+              </Button>
+              <Button
+                onClick={handleImport}
+                disabled={importLoading || parsedVehicles.length === 0}
+              >
+                {importLoading
+                  ? "Importando..."
+                  : `Importar ${parsedVehicles.length} vehículos`}
+              </Button>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
 

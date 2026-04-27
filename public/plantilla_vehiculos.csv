@@ -1,0 +1,6 @@
+patente,fabricante,modelo,color,tipo_caja,precio_info,precio_vidriera,precio_cliente,tipo_combustible,tipo_consecion,kilometros,anio_fabricacion,tipos_precios
+AAA123,Volkswagen,Gol,Blanco,manual,15000,16000,14500,nafta,concesionario,50000,2020,0
+BBB456,Ford,Fiesta,Negro,automatico,18000,19000,17500,nafta,consignacion,30000,2021,0
+CCC789,Toyota,Corolla,Gris,automatico,25000,27000,24000,nafta,concesionario,20000,2022,0
+DDD012,Chevrolet,Onix,Rojo,manual,12000,13000,11000,nafta,calle,60000,2019,0
+EEE345,Renault,Logan,Azul,manual,10000,11000,9500,diesel,concesionario,80000,2018,0

@@ -45,30 +45,6 @@ const SORT_OPTIONS: Record<string, SortOption[]> = {
   ],
 };
 
-const TABLE_HEADERS: Record<string, string[]> = {
-  vehiculos: [
-    "Marca",
-    "Modelo",
-    "Año",
-    "Color",
-    "Cambio",
-    "Kilómetros",
-    "Precio",
-  ],
-  contactos: [
-    "Nombre",
-    "Email",
-    "Teléfono",
-    "Intención",
-  ],
-  notas: [
-    "Tipo",
-    "Contenido",
-    "Monto",
-    "Fecha",
-  ],
-};
-
 export function SortFilterModal({
   isOpen,
   onClose,
@@ -105,81 +81,77 @@ export function SortFilterModal({
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50">
       <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
         <div className="mb-6 flex items-center justify-between">
-          <h2 className="text-xl font-bold text-gray-900">
-            Configurar Vista
-          </h2>
+          <h2 className="text-xl font-bold text-gray-900">Filtrar y Ordenar</h2>
           <button
             onClick={onClose}
             className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
           >
-            <svg
-              className="size-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M6 18L18 6M6 6l12 12"
-              />
+            <svg className="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
         </div>
 
         <div className="space-y-6">
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">
-              Vista
-            </label>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setView("cards")}
-                className={`flex-1 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
-                  view === "cards"
-                    ? "border-blue-500 bg-blue-50 text-blue-700"
-                    : "border-gray-300 text-gray-700 hover:bg-gray-50"
-                }`}
-              >
-                Tarjetas
-              </button>
-              <button
-                type="button"
-                onClick={() => setView("table")}
-                className={`flex-1 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
-                  view === "table"
-                    ? "border-blue-500 bg-blue-50 text-blue-700"
-                    : "border-gray-300 text-gray-700 hover:bg-gray-50"
-                }`}
-              >
-                Tabla
-              </button>
-            </div>
-          </div>
+          {type === "vehiculos" && (
+            <>
+              <div>
+                <label className="mb-2 block text-sm font-medium text-gray-700">
+                  Rango de Precio
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="number"
+                    placeholder="Mín"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500"
+                  />
+                  <input
+                    type="number"
+                    placeholder="Máx"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500"
+                  />
+                </div>
+              </div>
 
-          {view === "table" && (
-            <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">
-                Ordenar por
-              </label>
-              <select
-                value={sortField}
-                onChange={(e) => setSortField(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500"
-              >
-                <option value="">Seleccionar...</option>
-                {sortOptions.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+              <div>
+                <label className="mb-2 block text-sm font-medium text-gray-700">
+                  Rango de Kilómetros
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="number"
+                    placeholder="Mín"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500"
+                  />
+                  <input
+                    type="number"
+                    placeholder="Máx"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500"
+                  />
+                </div>
+              </div>
+            </>
           )}
 
-          {view === "table" && sortField && (
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700">
+              Ordenar por
+            </label>
+            <select
+              value={sortField}
+              onChange={(e) => setSortField(e.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500"
+            >
+              <option value="">Seleccionar...</option>
+              {sortOptions.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {sortField && (
             <div>
               <label className="mb-2 block text-sm font-medium text-gray-700">
                 Dirección

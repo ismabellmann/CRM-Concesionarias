@@ -177,4 +177,12 @@ export const carsApi = {
     const response = await fetchApi("/inv/getTodosAutos");
     return response.json();
   },
+
+  registroMultiplesVehiculos: async (vehiculos: any) => {
+    const response = await fetchApi("/inv/regisroMasivoAutos", {
+      method: "POST",
+      body: JSON.stringify({ vehiculos }),
+    });
+    return response.json();
+  },
 };

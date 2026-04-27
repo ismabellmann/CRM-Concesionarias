@@ -1,0 +1,226 @@
+"use client";
+
+import { useState } from "react";
+import { UploadIcon } from "@/assets/icons";
+import { ShowcaseSection } from "@/components/Layouts/showcase-section";
+import { Button } from "@/components/ui/button";
+import { carsApi } from "@/services/api/vehicles";
+
+interface VehicleRow {
+  patente: string;
+  fabricante: string;
+  modelo: string;
+  color: string;
+  tipo_caja: string;
+  precio_info: string;
+  precio_vidriera: string;
+  precio_cliente: string;
+  tipo_combustible: string;
+  tipo_consecion: string;
+  kilometros: string;
+  anio_fabricacion: number;
+  tipos_precios: number;
+}
+
+function parseCSV(csvText: string): VehicleRow[] {
+  const lines = csvText.trim().split("\n");
+  if (lines.length < 2) return [];
+
+  const headers = lines[0].split(",").map((h) => h.trim());
+  const rows: VehicleRow[] = [];
+
+  for (let i = 1; i < lines.length; i++) {
+    const values = lines[i].split(",").map((v) => v.trim());
+    if (values.length !== headers.length) continue;
+
+    const row: Record<string, string> = {};
+    headers.forEach((header, index) => {
+      row[header] = values[index];
+    });
+
+    rows.push({
+      patente: row.patente || "",
+      fabricante: row.fabricante || "",
+      modelo: row.modelo || "",
+      color: row.color || "",
+      tipo_caja: row.tipo_caja || "manual",
+      precio_info: row.precio_info || "0",
+      precio_vidriera: row.precio_vidriera || "0",
+      precio_cliente: row.precio_cliente || "0",
+      tipo_combustible: row.tipo_combustible || "nafta",
+      tipo_consecion: row.tipo_consecion || "concesionario",
+      kilometros: row.kilometros || "0",
+      anio_fabricacion: parseInt(row.anio_fabricacion) || new Date().getFullYear(),
+      tipos_precios: parseInt(row.tipos_precios) || 0,
+    });
+  }
+
+  return rows;
+}
+
+export function ImportVehiculosForm() {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [parsedVehicles, setParsedVehicles] = useState<VehicleRow[]>([]);
+  const [fileName, setFileName] = useState("");
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setFileName(file.name);
+    setError("");
+    setSuccess("");
+
+    try {
+      const text = await file.text();
+      const vehicles = parseCSV(text);
+      if (vehicles.length === 0) {
+        setError("No se encontraron vehículos en el archivo CSV");
+        return;
+      }
+      setParsedVehicles(vehicles);
+    } catch (err) {
+      setError("Error al leer el archivo CSV");
+      console.error(err);
+    }
+  };
+
+  const handleImport = async () => {
+    if (parsedVehicles.length === 0) return;
+
+    setLoading(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      const result = await carsApi.registroMultiplesVehiculos(parsedVehicles);
+      setSuccess(
+        `Se importaron ${result.inserted.length} vehículos. ${
+          result.errors.length > 0
+            ? `${result.errors.length} errores encontrados.`
+            : ""
+        }`
+      );
+      setParsedVehicles([]);
+      setFileName("");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Error al importar vehículos");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleClear = () => {
+    setParsedVehicles([]);
+    setFileName("");
+    setError("");
+    setSuccess("");
+  };
+
+  return (
+    <ShowcaseSection title="Importar Vehículos" className="!p-7">
+      <div className="mb-4">
+        <p className="mb-2 text-sm text-gray-5 dark:text-gray-4">
+          Descarga la plantilla CSV para importar múltiples vehículos. Cada
+          fila representa un vehículo.
+        </p>
+        <a
+          href="/plantilla_vehiculos.csv"
+          download
+          className="text-sm text-primary hover:underline"
+        >
+          Descargar plantilla CSV
+        </a>
+      </div>
+
+      <div className="relative mb-5.5 block w-full rounded-xl border border-dashed border-gray-4 bg-gray-2 hover:border-primary dark:border-dark-3 dark:bg-dark-2 dark:hover:border-primary">
+        <input
+          type="file"
+          id="csvFile"
+          accept=".csv"
+          onChange={handleFileChange}
+          hidden
+        />
+
+        <label
+          htmlFor="csvFile"
+          className="flex cursor-pointer flex-col items-center justify-center p-4 sm:py-7.5"
+        >
+          <div className="flex size-13.5 items-center justify-center rounded-full border border-stroke bg-white dark:border-dark-3 dark:bg-gray-dark">
+            <UploadIcon />
+          </div>
+
+          <p className="mt-2.5 text-body-sm font-medium">
+            <span className="text-primary">Click to upload</span> or drag and drop
+          </p>
+
+          <p className="mt-1 text-body-xs">CSV (max, 5MB)</p>
+        </label>
+      </div>
+
+      {fileName && (
+        <div className="mb-4 rounded-lg bg-gray-2 p-3 dark:bg-dark-2">
+          <p className="text-sm font-medium">
+            Archivo: <span className="text-primary">{fileName}</span>
+          </p>
+          <p className="text-sm text-gray-5 dark:text-gray-4">
+            Vehículos detectados: {parsedVehicles.length}
+          </p>
+        </div>
+      )}
+
+      {parsedVehicles.length > 0 && (
+        <div className="mb-4 max-h-60 overflow-auto rounded-lg border border-gray-3 dark:border-dark-3">
+          <table className="w-full text-sm">
+            <thead className="bg-gray-2 dark:bg-dark-2">
+              <tr>
+                <th className="px-2 py-1 text-left">Patente</th>
+                <th className="px-2 py-1 text-left">Fabricante</th>
+                <th className="px-2 py-1 text-left">Modelo</th>
+                <th className="px-2 py-1 text-left">Año</th>
+                <th className="px-2 py-1 text-left">Precio</th>
+              </tr>
+            </thead>
+            <tbody>
+              {parsedVehicles.map((v, i) => (
+                <tr key={i} className="border-t border-gray-3 dark:border-dark-3">
+                  <td className="px-2 py-1">{v.patente}</td>
+                  <td className="px-2 py-1">{v.fabricante}</td>
+                  <td className="px-2 py-1">{v.modelo}</td>
+                  <td className="px-2 py-1">{v.anio_fabricacion}</td>
+                  <td className="px-2 py-1">{v.precio_info}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {error && <div className="mb-4 text-sm text-red-6">{error}</div>}
+
+      {success && (
+        <div className="mb-4 rounded bg-green-1 p-3 text-sm text-green-2 dark:bg-green-dark-1">
+          {success}
+        </div>
+      )}
+
+      <div className="flex justify-end gap-3">
+        <Button
+          variant="secondary"
+          onClick={handleClear}
+          disabled={loading || parsedVehicles.length === 0}
+        >
+          Cancelar
+        </Button>
+        <Button
+          onClick={handleImport}
+          disabled={loading || parsedVehicles.length === 0}
+        >
+          {loading ? "Importando..." : `Importar ${parsedVehicles.length} vehículos`}
+        </Button>
+      </div>
+    </ShowcaseSection>
+  );
+}
