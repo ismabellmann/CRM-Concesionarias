@@ -11,7 +11,7 @@ interface VehicleRow {
   fabricante: string;
   modelo: string;
   color: string;
-  tipo_caja: string;
+  tipo_caja: number;
   precio_info: string;
   precio_vidriera: string;
   precio_cliente: string;
@@ -43,7 +43,7 @@ function parseCSV(csvText: string): VehicleRow[] {
       fabricante: row.fabricante || "",
       modelo: row.modelo || "",
       color: row.color || "",
-      tipo_caja: row.tipo_caja || "manual",
+      tipo_caja: row.tipo_caja === "automatico" ? 0 : 1,
       precio_info: row.precio_info || "0",
       precio_vidriera: row.precio_vidriera || "0",
       precio_cliente: row.precio_cliente || "0",

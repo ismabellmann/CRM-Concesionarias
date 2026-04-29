@@ -13,7 +13,6 @@ import {
   saveCar,
   updateCar,
   saveContact,
-  updateContact,
   saveNote,
   updateNote,
   venderCarro,
@@ -137,6 +136,13 @@ export default function DashboardContent() {
   const [fileName, setFileName] = useState("");
   const [importSold, setImportSold] = useState(false);
 
+  const [contactImportLoading, setContactImportLoading] = useState(false);
+  const [contactImportError, setContactImportError] = useState("");
+  const [contactImportSuccess, setContactImportSuccess] = useState("");
+  const [parsedContacts, setParsedContacts] = useState<any[]>([]);
+  const [contactFileName, setContactFileName] = useState("");
+  const [importTab, setImportTab] = useState<"vehiculos" | "contactos">("vehiculos");
+
   const [sortFilterOpen, setSortFilterOpen] = useState(false);
   const [sortField, setSortField] = useState<string>("");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
@@ -220,7 +226,7 @@ export default function DashboardContent() {
     fabricante: string;
     modelo: string;
     color: string;
-    tipo_caja: string;
+    tipo_caja: number;
     precio_info: string;
     precio_vidriera: string;
     precio_cliente: string;
@@ -248,7 +254,7 @@ export default function DashboardContent() {
         fabricante: row.fabricante || "",
         modelo: row.modelo || "",
         color: row.color || "",
-        tipo_caja: row.tipo_caja || "manual",
+        tipo_caja: row.tipo_caja === "automatico" ? 0 : 1,
         precio_info: row.precio_info || "0",
         precio_vidriera: row.precio_vidriera || "0",
         precio_cliente: row.precio_cliente || "0",
@@ -320,7 +326,83 @@ export default function DashboardContent() {
     setImportError("");
     setImportSuccess("");
     setImportSold(false);
+    setParsedContacts([]);
+    setContactFileName("");
+    setContactImportError("");
+    setContactImportSuccess("");
   };
+
+  const handleContactFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setContactFileName(file.name);
+    setContactImportError("");
+    setContactImportSuccess("");
+    try {
+      const text = await file.text();
+      const contacts = parseContactCSV(text);
+      if (contacts.length === 0) {
+        setContactImportError("No se encontraron contactos en el archivo CSV");
+        return;
+      }
+      setParsedContacts(contacts);
+    } catch (err) {
+      setContactImportError("Error al leer el archivo CSV");
+    }
+  };
+
+  const handleContactImport = async () => {
+    if (parsedContacts.length === 0) return;
+    setContactImportLoading(true);
+    setContactImportError("");
+    setContactImportSuccess("");
+    try {
+      const result = await contactsApi.registroMultiplesContactos(parsedContacts);
+      const insertedCount = result.inserted?.length || 0;
+      const errorCount = result.errors?.length || 0;
+      if (errorCount > 0) {
+        setContactImportError(
+          `Se importaron ${insertedCount} contactos. ${errorCount} errores: ${result.errors
+            .map((e: any) => e.error)
+            .join(", ")}`
+        );
+      } else {
+        setContactImportSuccess(`Se importaron ${insertedCount} contactos exitosamente`);
+      }
+      setParsedContacts([]);
+      setContactFileName("");
+      loadData();
+    } catch (err: any) {
+      setContactImportError(err.message || "Error al importar contactos");
+    } finally {
+      setContactImportLoading(false);
+    }
+  };
+
+  function parseContactCSV(csvText: string): any[] {
+    const lines = csvText.trim().split("\n");
+    if (lines.length < 2) return [];
+    const headers = lines[0].split(",").map((h) => h.trim());
+    const rows: any[] = [];
+    for (let i = 1; i < lines.length; i++) {
+      const values = lines[i].split(",").map((v) => v.trim());
+      if (values.length !== headers.length) continue;
+      const row: Record<string, string> = {};
+      headers.forEach((header, index) => {
+        row[header] = values[index];
+      });
+      rows.push({
+        nombre_completo: row.nombre_completo || "",
+        email: row.email || "",
+        telefono: row.telefono || "",
+        cuil: row.cuil || "",
+        fecha_nac: row.fecha_nac || "",
+        intencion: row.intencion || "ninguna",
+        tipo_venta: row.tipo_venta || "",
+      });
+    }
+    return rows;
+  }
 
   const getCarGastos = (carId: string): number => {
     return notes
@@ -1494,128 +1576,266 @@ export default function DashboardContent() {
       </Dialog>
 
       <Dialog open={importDialogOpen} onOpenChange={handleImportClose}>
-        <DialogContent className="sm:max-w-[500px]">
+        <DialogContent className="sm:max-w-[600px]">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <FileSpreadsheet className="size-5" />
-              Importar Vehículos
+              Importar Datos
             </DialogTitle>
           </DialogHeader>
 
-          <div className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <a
-                href="/plantilla_vehiculos.csv"
-                download
-                className="text-sm text-primary hover:underline"
+          <div className="w-full">
+            <div className="inline-flex h-10 items-center justify-center rounded-md bg-gray-200 p-1 text-gray-600 dark:bg-dark-2 dark:text-gray-400 w-full">
+              <button
+                type="button"
+                className={`inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium flex-1 transition-all ${
+                  importTab === "vehiculos"
+                    ? "bg-white text-gray-900 shadow-sm dark:bg-dark-3 dark:text-white"
+                    : "hover:bg-gray-300/50 dark:hover:bg-dark-4/50"
+                }`}
+                onClick={() => setImportTab("vehiculos")}
               >
-                Descargar plantilla
-              </a>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={importSold}
-                  onChange={(e) => setImportSold(e.target.checked)}
-                  className="rounded border-gray-3"
-                />
-                Vehículos vendidos
-              </label>
+                Vehículos
+              </button>
+              <button
+                type="button"
+                className={`inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium flex-1 transition-all ${
+                  importTab === "contactos"
+                    ? "bg-white text-gray-900 shadow-sm dark:bg-dark-3 dark:text-white"
+                    : "hover:bg-gray-300/50 dark:hover:bg-dark-4/50"
+                }`}
+                onClick={() => setImportTab("contactos")}
+              >
+                Contactos
+              </button>
             </div>
 
-            <div className="relative block w-full rounded-xl border border-dashed border-gray-4 bg-gray-2 hover:border-primary dark:border-dark-3 dark:bg-dark-2">
-              <input
-                type="file"
-                id="csvFileImport"
-                accept=".csv"
-                onChange={handleFileChange}
-                className="absolute inset-0 w-full cursor-pointer opacity-0"
-              />
+            {importTab === "vehiculos" && (
+              <div className="space-y-4 mt-4">
+                <div className="flex items-center justify-between gap-2">
+                  <a
+                    href="/plantilla_vehiculos.csv"
+                    download
+                    className="text-sm text-primary hover:underline"
+                  >
+                    Descargar plantilla vehículos
+                  </a>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={importSold}
+                      onChange={(e) => setImportSold(e.target.checked)}
+                      className="rounded border-gray-3"
+                    />
+                    Vehículos vendidos
+                  </label>
+                </div>
 
-              <label
-                htmlFor="csvFileImport"
-                className="flex cursor-pointer flex-col items-center justify-center p-6"
-              >
-                <Upload className="mb-2 size-8 text-gray-4" />
-                <p className="text-sm font-medium">
-                  <span className="text-primary"> click to upload</span> or drag
-                  and drop
-                </p>
-                <p className="text-xs text-gray-4">CSV (max 5MB)</p>
-              </label>
-            </div>
+                <div className="relative block w-full rounded-xl border border-dashed border-gray-4 bg-gray-2 hover:border-primary dark:border-dark-3 dark:bg-dark-2">
+                  <input
+                    type="file"
+                    id="csvFileImport"
+                    accept=".csv"
+                    onChange={handleFileChange}
+                    className="absolute inset-0 w-full cursor-pointer opacity-0"
+                  />
 
-            {fileName && (
-              <div className="rounded-lg bg-gray-2 p-3 dark:bg-dark-2">
-                <p className="text-sm font-medium">
-                  Archivo: <span className="text-primary">{fileName}</span>
-                </p>
-                <p className="text-sm text-gray-5">
-                  Vehículos detectados: {parsedVehicles.length}
-                </p>
+                  <label
+                    htmlFor="csvFileImport"
+                    className="flex cursor-pointer flex-col items-center justify-center p-6"
+                  >
+                    <Upload className="mb-2 size-8 text-gray-4" />
+                    <p className="text-sm font-medium">
+                      <span className="text-primary"> click to upload</span> or drag
+                      and drop
+                    </p>
+                    <p className="text-xs text-gray-4">CSV (max 5MB)</p>
+                  </label>
+                </div>
+
+                {fileName && (
+                  <div className="rounded-lg bg-gray-2 p-3 dark:bg-dark-2">
+                    <p className="text-sm font-medium">
+                      Archivo: <span className="text-primary">{fileName}</span>
+                    </p>
+                    <p className="text-sm text-gray-5">
+                      Vehículos detectados: {parsedVehicles.length}
+                    </p>
+                  </div>
+                )}
+
+                {parsedVehicles.length > 0 && (
+                  <div className="max-h-40 overflow-auto rounded-lg border border-gray-3 text-sm dark:border-dark-3">
+                    <table className="w-full">
+                      <thead className="bg-gray-2 dark:bg-dark-2">
+                        <tr>
+                          <th className="px-2 py-1 text-left">Patente</th>
+                          <th className="px-2 py-1 text-left">Fabricante</th>
+                          <th className="px-2 py-1 text-left">Modelo</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {parsedVehicles.slice(0, 5).map((v, i) => (
+                          <tr
+                            key={i}
+                            className="border-t border-gray-3 dark:border-dark-3"
+                          >
+                            <td className="px-2 py-1">{v.patente}</td>
+                            <td className="px-2 py-1">{v.fabricante}</td>
+                            <td className="px-2 py-1">{v.modelo}</td>
+                          </tr>
+                        ))}
+                        {parsedVehicles.length > 5 && (
+                          <tr>
+                            <td
+                              colSpan={3}
+                              className="px-2 py-1 text-center text-gray-4"
+                            >
+                              ...y {parsedVehicles.length - 5} más
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {importError && (
+                  <div className="rounded bg-red-1 p-3 text-sm text-red-2 dark:bg-red-dark-1">
+                    {importError}
+                  </div>
+                )}
+
+                {importSuccess && (
+                  <div className="rounded bg-green-1 p-3 text-sm text-green-2 dark:bg-green-dark-1">
+                    {importSuccess}
+                  </div>
+                )}
+
+                <div className="flex justify-end gap-2">
+                  <Button variant="secondary" onClick={handleImportClose}>
+                    Cerrar
+                  </Button>
+                  <Button
+                    onClick={handleImport}
+                    disabled={importLoading || parsedVehicles.length === 0}
+                  >
+                    {importLoading
+                      ? "Importando..."
+                      : `Importar ${parsedVehicles.length} vehículos`}
+                  </Button>
+                </div>
               </div>
             )}
 
-            {parsedVehicles.length > 0 && (
-              <div className="max-h-40 overflow-auto rounded-lg border border-gray-3 text-sm dark:border-dark-3">
-                <table className="w-full">
-                  <thead className="bg-gray-2 dark:bg-dark-2">
-                    <tr>
-                      <th className="px-2 py-1 text-left">Patente</th>
-                      <th className="px-2 py-1 text-left">Fabricante</th>
-                      <th className="px-2 py-1 text-left">Modelo</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {parsedVehicles.slice(0, 5).map((v, i) => (
-                      <tr
-                        key={i}
-                        className="border-t border-gray-3 dark:border-dark-3"
-                      >
-                        <td className="px-2 py-1">{v.patente}</td>
-                        <td className="px-2 py-1">{v.fabricante}</td>
-                        <td className="px-2 py-1">{v.modelo}</td>
-                      </tr>
-                    ))}
-                    {parsedVehicles.length > 5 && (
-                      <tr>
-                        <td
-                          colSpan={3}
-                          className="px-2 py-1 text-center text-gray-4"
-                        >
-                          ...y {parsedVehicles.length - 5} más
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
+            {importTab === "contactos" && (
+              <div className="space-y-4 mt-4">
+                <div className="flex items-center justify-between gap-2">
+                  <a
+                    href="/plantilla_contactos.csv"
+                    download
+                    className="text-sm text-primary hover:underline"
+                  >
+                    Descargar plantilla contactos
+                  </a>
+                </div>
+
+                <div className="relative block w-full rounded-xl border border-dashed border-gray-4 bg-gray-2 hover:border-primary dark:border-dark-3 dark:bg-dark-2">
+                  <input
+                    type="file"
+                    id="csvFileContactosImport"
+                    accept=".csv"
+                    onChange={handleContactFileChange}
+                    className="absolute inset-0 w-full cursor-pointer opacity-0"
+                  />
+
+                  <label
+                    htmlFor="csvFileContactosImport"
+                    className="flex cursor-pointer flex-col items-center justify-center p-6"
+                  >
+                    <Upload className="mb-2 size-8 text-gray-4" />
+                    <p className="text-sm font-medium">
+                      <span className="text-primary"> click to upload</span> or drag
+                      and drop
+                    </p>
+                    <p className="text-xs text-gray-4">CSV (max 5MB)</p>
+                  </label>
+                </div>
+
+                {contactFileName && (
+                  <div className="rounded-lg bg-gray-2 p-3 dark:bg-dark-2">
+                    <p className="text-sm font-medium">
+                      Archivo: <span className="text-primary">{contactFileName}</span>
+                    </p>
+                    <p className="text-sm text-gray-5">
+                      Contactos detectados: {parsedContacts.length}
+                    </p>
+                  </div>
+                )}
+
+                {parsedContacts.length > 0 && (
+                  <div className="max-h-40 overflow-auto rounded-lg border border-gray-3 text-sm dark:border-dark-3">
+                    <table className="w-full">
+                      <thead className="bg-gray-2 dark:bg-dark-2">
+                        <tr>
+                          <th className="px-2 py-1 text-left">Nombre</th>
+                          <th className="px-2 py-1 text-left">Email</th>
+                          <th className="px-2 py-1 text-left">Teléfono</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {parsedContacts.slice(0, 5).map((c, i) => (
+                          <tr
+                            key={i}
+                            className="border-t border-gray-3 dark:border-dark-3"
+                          >
+                            <td className="px-2 py-1">{c.nombre_completo}</td>
+                            <td className="px-2 py-1">{c.email}</td>
+                            <td className="px-2 py-1">{c.telefono}</td>
+                          </tr>
+                        ))}
+                        {parsedContacts.length > 5 && (
+                          <tr>
+                            <td
+                              colSpan={3}
+                              className="px-2 py-1 text-center text-gray-4"
+                            >
+                              ...y {parsedContacts.length - 5} más
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {contactImportError && (
+                  <div className="rounded bg-red-1 p-3 text-sm text-red-2 dark:bg-red-dark-1">
+                    {contactImportError}
+                  </div>
+                )}
+
+                {contactImportSuccess && (
+                  <div className="rounded bg-green-1 p-3 text-sm text-green-2 dark:bg-green-dark-1">
+                    {contactImportSuccess}
+                  </div>
+                )}
+
+                <div className="flex justify-end gap-2">
+                  <Button variant="secondary" onClick={handleImportClose}>
+                    Cerrar
+                  </Button>
+                  <Button
+                    onClick={handleContactImport}
+                    disabled={contactImportLoading || parsedContacts.length === 0}
+                  >
+                    {contactImportLoading
+                      ? "Importando..."
+                      : `Importar ${parsedContacts.length} contactos`}
+                  </Button>
+                </div>
               </div>
             )}
-
-            {importError && (
-              <div className="rounded bg-red-1 p-3 text-sm text-red-2 dark:bg-red-dark-1">
-                {importError}
-              </div>
-            )}
-
-            {importSuccess && (
-              <div className="rounded bg-green-1 p-3 text-sm text-green-2 dark:bg-green-dark-1">
-                {importSuccess}
-              </div>
-            )}
-
-            <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={handleImportClose}>
-                Cerrar
-              </Button>
-              <Button
-                onClick={handleImport}
-                disabled={importLoading || parsedVehicles.length === 0}
-              >
-                {importLoading
-                  ? "Importando..."
-                  : `Importar ${parsedVehicles.length} vehículos`}
-              </Button>
-            </div>
           </div>
         </DialogContent>
       </Dialog>
@@ -1927,13 +2147,13 @@ function ContactForm({
     contact?.intencion || "ninguna",
   );
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const user = getCurrentUser();
     if (!user) return;
 
     if (contact) {
-      updateContact(contact.id, {
+      await contactsApi.updateContact(contact.id_contacto || contact.id, {
         nombre_completo: nombreCompleto,
         email,
         telefono,
@@ -2177,3 +2397,6 @@ function NoteForm({
 }
 
 import { cn } from "@/lib/utils";
+
+
+

@@ -68,4 +68,12 @@ export const contactsApi = {
       method: "DELETE",
     });
   },
+
+  registroMultiplesContactos: async (contactos: any) => {
+    const response = await fetchApi("/ct/registroMasivoContactos", {
+      method: "POST",
+      body: JSON.stringify({ contactos }),
+    });
+    return response.json();
+  },
 };
