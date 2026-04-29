@@ -5,6 +5,7 @@ import { UploadIcon } from "@/assets/icons";
 import { ShowcaseSection } from "@/components/Layouts/showcase-section";
 import { Button } from "@/components/ui/button";
 import { carsApi } from "@/services/api/vehicles";
+import { contactsApi } from "@/services/api/contacts";
 
 interface VehicleRow {
   patente: string;
@@ -20,6 +21,7 @@ interface VehicleRow {
   kilometros: string;
   anio_fabricacion: number;
   tipos_precios: number;
+  cuil_contacto?: string;
 }
 
 function parseCSV(csvText: string): VehicleRow[] {
@@ -38,21 +40,22 @@ function parseCSV(csvText: string): VehicleRow[] {
       row[header] = values[index];
     });
 
-    rows.push({
-      patente: row.patente || "",
-      fabricante: row.fabricante || "",
-      modelo: row.modelo || "",
-      color: row.color || "",
-      tipo_caja: row.tipo_caja === "automatico" ? 0 : 1,
-      precio_info: row.precio_info || "0",
-      precio_vidriera: row.precio_vidriera || "0",
-      precio_cliente: row.precio_cliente || "0",
-      tipo_combustible: row.tipo_combustible || "nafta",
-      tipo_consecion: row.tipo_consecion || "concesionario",
-      kilometros: row.kilometros || "0",
-      anio_fabricacion: parseInt(row.anio_fabricacion) || new Date().getFullYear(),
-      tipos_precios: parseInt(row.tipos_precios) || 0,
-    });
+      rows.push({
+        patente: row.patente || "",
+        fabricante: row.fabricante || "",
+        modelo: row.modelo || "",
+        color: row.color || "",
+        tipo_caja: row.tipo_caja === "automatico" ? 0 : 1,
+        precio_info: row.precio_info || "0",
+        precio_vidriera: row.precio_vidriera || "0",
+        precio_cliente: row.precio_cliente || "0",
+        tipo_combustible: row.tipo_combustible || "nafta",
+        tipo_consecion: row.tipo_consecion || "concesionario",
+        kilometros: row.kilometros || "0",
+        anio_fabricacion: parseInt(row.anio_fabricacion) || new Date().getFullYear(),
+        tipos_precios: parseInt(row.tipos_precios) || 0,
+        cuil_contacto: row.cuil_contacto || "",
+      });
   }
 
   return rows;
@@ -95,7 +98,17 @@ export function ImportVehiculosForm() {
     setSuccess("");
 
     try {
-      const result = await carsApi.registroMultiplesVehiculos(parsedVehicles);
+      const contacts = await contactsApi.getContacts();
+      const contactMap = new Map(contacts.map(c => [c.cuil || "", c.id_contacto || c.id]));
+
+      const vehiclesWithContact = parsedVehicles.map(v => ({
+        ...v,
+        id_contacto: v.cuil_contacto
+          ? contactMap.get(v.cuil_contacto) || null
+          : null,
+      }));
+
+      const result = await carsApi.registroMultiplesVehiculos(vehiclesWithContact);
       setSuccess(
         `Se importaron ${result.inserted.length} vehículos. ${
           result.errors.length > 0

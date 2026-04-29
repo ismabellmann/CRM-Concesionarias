@@ -235,6 +235,7 @@ export default function DashboardContent() {
     kilometros: string;
     anio_fabricacion: number;
     tipos_precios: number;
+    cuil_contacto?: string;
   }
 
   function parseCSV(csvText: string): VehicleCsvRow[] {
@@ -263,6 +264,7 @@ export default function DashboardContent() {
         kilometros: row.kilometros || "0",
         anio_fabricacion: parseInt(row.anio_fabricacion) || new Date().getFullYear(),
         tipos_precios: parseInt(row.tipos_precios) || 0,
+        cuil_contacto: row.cuil_contacto || "",
       });
     }
     return rows;
@@ -293,9 +295,15 @@ export default function DashboardContent() {
     setImportError("");
     setImportSuccess("");
     try {
+      const contacts = await contactsApi.getContacts();
+      const contactMap = new Map(contacts.map(c => [c.cuil || "", c.id_contacto || c.id]));
+
       const vehiclesToImport = parsedVehicles.map((v) => ({
         ...v,
         activo: importSold ? "n" : "s",
+        id_contacto: v.cuil_contacto
+          ? contactMap.get(v.cuil_contacto) || null
+          : null,
       }));
       const result = await vehiclesApi.registroMultiplesVehiculos(vehiclesToImport);
       const insertedCount = result.inserted?.length || 0;
