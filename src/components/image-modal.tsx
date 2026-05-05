@@ -17,7 +17,8 @@ interface ImageModalProps {
   onOpenChange: (open: boolean) => void;
   carId: string;
   imagenes: string[];
-  onSave: (imagenes: string[]) => void;
+  onSave: (images: string[]) => void;
+  uploading?: boolean;
 }
 
 export function ImageUploadModal({
@@ -26,27 +27,46 @@ export function ImageUploadModal({
   carId,
   imagenes,
   onSave,
+  uploading = false,
 }: ImageModalProps) {
   const [images, setImages] = useState<string[]>(imagenes);
   const [selectedImage, setSelectedImage] = useState<number | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<number>(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
-    if (!files) return;
+    if (!files || files.length === 0) return;
 
     const remainingSlots = 20 - images.length;
     const filesToProcess = Array.from(files).slice(0, remainingSlots);
 
+    const formData = new FormData();
     filesToProcess.forEach((file) => {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        if (event.target?.result) {
-          setImages((prev) => [...prev, event.target?.result as string]);
-        }
-      };
-      reader.readAsDataURL(file);
+      formData.append("imagenes", file);
     });
+    formData.append("id_vehiculo", carId);
+
+    try {
+      uploading = true;
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL || "http://192.168.0.166:3400/api"}/inv/vehiculo/imagenes`,
+        {
+          method: "POST",
+          body: formData,
+        },
+      );
+
+      if (!response.ok) throw new Error("Error uploading");
+
+      const data = await response.json();
+      setImages((prev) => [...prev, ...data.imagenes]);
+      setUploadProgress(0);
+    } catch (error) {
+      console.error("Upload error:", error);
+    } finally {
+      uploading = false;
+    }
   };
 
   const handleRemoveImage = (index: number) => {
@@ -80,7 +100,7 @@ export function ImageUploadModal({
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/jpg,image/png"
               multiple
               onChange={handleFileChange}
               className="hidden"
@@ -89,11 +109,11 @@ export function ImageUploadModal({
               type="button"
               variant="outline"
               onClick={() => fileInputRef.current?.click()}
-              disabled={images.length >= 20}
+              disabled={images.length >= 20 || uploading}
               className="gap-2"
             >
               <Upload className="size-4" />
-              Subir imágenes ({images.length}/20)
+              {uploading ? "Subiendo..." : `Subir imágenes (${images.length}/20)`}
             </Button>
           </div>
 
