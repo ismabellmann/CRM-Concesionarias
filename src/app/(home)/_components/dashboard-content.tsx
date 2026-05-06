@@ -957,7 +957,7 @@ export default function DashboardContent() {
             </h2>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
               {contacts.map((contact) => (
-                <Card key={contact.id} className="p-4">
+                <Card key={contact.id_contacto || contact.id} className="p-4">
                   <div className="flex items-center gap-3">
                     <div className="flex h-10 w-10 items-center justify-center rounded-full bg-green-100">
                       <span className="text-sm font-medium text-green-600">
@@ -1317,7 +1317,7 @@ export default function DashboardContent() {
                         )
                         .map((contact) => (
                           <button
-                            key={contact.id}
+                            key={contact.id_contacto || contact.id}
                             type="button"
                             onClick={() => {
                               setSelectedContactForSale(contact);
@@ -1496,7 +1496,7 @@ export default function DashboardContent() {
                         )
                         .map((contact) => (
                           <button
-                            key={contact.id}
+                            key={contact.id_contacto || contact.id}
                             type="button"
                             onClick={() => {
                               setSelectedContactForReturn(contact);
@@ -1850,13 +1850,17 @@ export default function DashboardContent() {
 
       <ImageUploadModal
         open={imageModalOpen}
-        onOpenChange={setImageModalOpen}
+        onOpenChange={(open) => {
+          setImageModalOpen(open);
+          if (!open) setPreviewImageIndex(0);
+        }}
         carId={selectedCarForImages?.id_vehiculo || ""}
-        imagenes={selectedCarForImages?.imagenes || []}
+        imagenes={(selectedCarForImages?.imagenes || []).map((url: string, i: number) => ({ url, id: url.split('/').pop() || `img-${i}` }))}
         onSave={(imagenes) => {
           if (selectedCarForImages) {
-            updateCar(selectedCarForImages.id_vehiculo, { imagenes });
+            updateCar(selectedCarForImages.id_vehiculo, { imagenes: imagenes.map((img: { url: string }) => img.url) });
             loadData();
+            setPreviewImageIndex(0);
           }
         }}
       />
@@ -1865,7 +1869,7 @@ export default function DashboardContent() {
         <ImagePreviewModal
           open={imagePreviewOpen}
           onOpenChange={setImagePreviewOpen}
-          imagenes={selectedCarForImages.imagenes}
+          imagenes={(selectedCarForImages.imagenes || []).map((url: string, i: number) => ({ url, id: url.split('/').pop() || `img-${i}` }))}
           currentIndex={previewImageIndex}
           onIndexChange={setPreviewImageIndex}
           carInfo={{

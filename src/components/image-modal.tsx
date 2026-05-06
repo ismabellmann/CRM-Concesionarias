@@ -16,8 +16,8 @@ interface ImageModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   carId: string;
-  imagenes: string[];
-  onSave: (images: string[]) => void;
+  imagenes: { url: string; id: string }[];
+  onSave: (images: { url: string; id: string }[]) => void;
   uploading?: boolean;
 }
 
@@ -29,7 +29,7 @@ export function ImageUploadModal({
   onSave,
   uploading = false,
 }: ImageModalProps) {
-  const [images, setImages] = useState<string[]>(imagenes);
+  const [images, setImages] = useState<{ url: string; id: string }[]>(imagenes);
   const [selectedImage, setSelectedImage] = useState<number | null>(null);
   const [uploadProgress, setUploadProgress] = useState<number>(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -49,18 +49,26 @@ export function ImageUploadModal({
 
     try {
       uploading = true;
+      const token = localStorage.getItem("authToken");
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL || "http://192.168.0.166:3400/api"}/inv/vehiculo/imagenes`,
         {
           method: "POST",
           body: formData,
+          headers: {
+            ...(token && { Authorization: `Bearer ${token}` }),
+          },
         },
       );
 
       if (!response.ok) throw new Error("Error uploading");
 
       const data = await response.json();
-      setImages((prev) => [...prev, ...data.imagenes]);
+      const newImages = data.imagenes.map((url: string, i: number) => ({
+        url,
+        id: data.ids?.[i] || url.split('/').pop(),
+      }));
+      setImages((prev) => [...prev, ...newImages]);
       setUploadProgress(0);
     } catch (error) {
       console.error("Upload error:", error);
@@ -69,7 +77,24 @@ export function ImageUploadModal({
     }
   };
 
-  const handleRemoveImage = (index: number) => {
+  const handleRemoveImage = async (index: number) => {
+    const image = images[index];
+
+    try {
+      const token = localStorage.getItem("authToken");
+      await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL || "http://192.168.0.166:3400/api"}/inv/vehiculo/imagenes/${image.id}?id_vehiculo=${carId}`,
+        {
+          method: "DELETE",
+          headers: {
+            ...(token && { Authorization: `Bearer ${token}` }),
+          },
+        },
+      );
+    } catch (error) {
+      console.error("Error deleting image:", error);
+    }
+
     setImages((prev) => prev.filter((_, i) => i !== index));
     if (selectedImage === index) setSelectedImage(null);
     if (selectedImage !== null && selectedImage > index) {
@@ -121,7 +146,7 @@ export function ImageUploadModal({
             <div className="grid grid-cols-4 gap-2">
               {images.map((img, index) => (
                 <div
-                  key={index}
+                  key={img.id}
                   className={`relative aspect-square cursor-pointer overflow-hidden rounded-md border-2 ${
                     index === 0
                       ? "border-blue-500 ring-2 ring-blue-200"
@@ -130,7 +155,7 @@ export function ImageUploadModal({
                   onClick={() => setSelectedImage(index)}
                 >
                   <img
-                    src={img}
+                    src={img.url}
                     alt={`Imagen ${index + 1}`}
                     className="h-full w-full object-cover"
                   />
@@ -176,7 +201,7 @@ export function ImageUploadModal({
 interface ImagePreviewModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  imagenes: string[];
+  imagenes: { url: string; id: string }[];
   carInfo: {
     fabricante: string;
     modelo: string;
@@ -198,14 +223,18 @@ export function ImagePreviewModal({
   currentIndex,
   onIndexChange,
 }: ImagePreviewModalProps) {
+  if (!imagenes || imagenes.length === 0) return null;
+
+  const validIndex = currentIndex >= imagenes.length ? 0 : currentIndex;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-hidden p-0 sm:max-w-[800px]">
         <div className="flex flex-col md:flex-row">
           <div className="relative flex-1 bg-black">
             <img
-              src={imagenes[currentIndex]}
-              alt={`Imagen ${currentIndex + 1}`}
+              src={imagenes[validIndex].url}
+              alt={`Imagen ${validIndex + 1}`}
               className="h-full w-full object-contain"
               style={{ maxHeight: "60vh" }}
             />
@@ -214,7 +243,7 @@ export function ImagePreviewModal({
                 <button
                   onClick={() =>
                     onIndexChange(
-                      (currentIndex - 1 + imagenes.length) % imagenes.length,
+                      (validIndex - 1 + imagenes.length) % imagenes.length,
                     )
                   }
                   className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-white/80 p-2 hover:bg-white"
@@ -223,14 +252,14 @@ export function ImagePreviewModal({
                 </button>
                 <button
                   onClick={() =>
-                    onIndexChange((currentIndex + 1) % imagenes.length)
+                    onIndexChange((validIndex + 1) % imagenes.length)
                   }
                   className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-white/80 p-2 hover:bg-white"
                 >
                   →
                 </button>
                 <div className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-white">
-                  {currentIndex + 1} / {imagenes.length}
+                  {validIndex + 1} / {imagenes.length}
                 </div>
               </>
             )}
