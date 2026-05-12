@@ -21,7 +21,7 @@ import {
   generateUUID,
   saveTransaccion,
 } from "@/utils/storage";
-import { carsApi, contactsApi } from "@/services/api";
+import { carsApi, contactsApi, notesApi } from "@/services/api";
 import { carsApi as vehiclesApi } from "@/services/api/vehicles";
 import {
   Car,
@@ -53,7 +53,6 @@ import {
   Car as CarIcon,
   Users,
   FileText,
-  DollarSign,
   Edit,
   ShoppingCart,
   RotateCcw,
@@ -61,12 +60,12 @@ import {
   Search,
   X,
   Image,
-  TrendingDown,
   Minus,
   Upload,
   FileSpreadsheet,
   ArrowUpDown,
 } from "lucide-react";
+import * as XLSX from "xlsx";
 import { formatMoney } from "@/lib/format-number";
 import { SortFilterModal } from "@/components/Modals/SortFilterModal";
 import { ImageUploadModal, ImagePreviewModal } from "@/components/image-modal";
@@ -153,10 +152,10 @@ export default function DashboardContent() {
 
   const loadData = useCallback(async () => {
     try {
-      const [apiCars, apiContacts, localNotes] = await Promise.all([
+      const [apiCars, apiContacts, apiNotes] = await Promise.all([
         carsApi.getTodosAutos(),
         contactsApi.getContacts(),
-        Promise.resolve(getNotes()),
+        notesApi.getNotes(),
       ]);
       console.log("API Cars response:", apiCars);
       console.log("API Contacts response:", apiContacts);
@@ -164,7 +163,7 @@ export default function DashboardContent() {
         Array.isArray(apiCars) && apiCars.length > 0 ? apiCars : getCars(),
       );
       setContacts(Array.isArray(apiContacts) ? apiContacts : getContacts());
-      setNotes(localNotes);
+      setNotes(Array.isArray(apiNotes) ? apiNotes : getNotes());
     } catch (error) {
       console.error("Error loading data from API:", error);
       setCars(getCars());
@@ -347,15 +346,15 @@ export default function DashboardContent() {
     setContactImportError("");
     setContactImportSuccess("");
     try {
-      const text = await file.text();
-      const contacts = parseContactCSV(text);
+      const isExcel = /\.xlsx?$/i.test(file.name);
+      const contacts = isExcel ? await parseExcelToContacts(file) : parseContactCSV(await file.text());
       if (contacts.length === 0) {
-        setContactImportError("No se encontraron contactos en el archivo CSV");
+        setContactImportError("No se encontraron contactos en el archivo");
         return;
       }
       setParsedContacts(contacts);
     } catch (err) {
-      setContactImportError("Error al leer el archivo CSV");
+      setContactImportError("Error al leer el archivo");
     }
   };
 
@@ -387,6 +386,32 @@ export default function DashboardContent() {
     }
   };
 
+  async function parseExcelToContacts(file: File): Promise<any[]> {
+    const buffer = await file.arrayBuffer();
+    const workbook = XLSX.read(buffer, { type: "array" });
+    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    const raw: Record<string, string>[] = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+    const normalizeKey = (k: string) =>
+      k
+        .toLowerCase()
+        .replace(/[\s_-]+/g, "_")
+        .replace(/^_|_$/g, "");
+    return raw.map((row) => {
+      const r: Record<string, string> = {};
+      for (const key of Object.keys(row)) {
+        r[normalizeKey(key)] = String(row[key]);
+      }
+      return {
+        nombre_completo: r.nombre_completo || "",
+        email: r.email || "",
+        telefono: r.telefono || "",
+        cuil: r.cuil || "",
+        fecha_nac: r.fecha_nac || "",
+        intencion: r.intencion || "ninguna",
+      };
+    });
+  }
+
   function parseContactCSV(csvText: string): any[] {
     const lines = csvText.trim().split("\n");
     if (lines.length < 2) return [];
@@ -406,7 +431,6 @@ export default function DashboardContent() {
         cuil: row.cuil || "",
         fecha_nac: row.fecha_nac || "",
         intencion: row.intencion || "ninguna",
-        tipo_venta: row.tipo_venta || "",
       });
     }
     return rows;
@@ -590,10 +614,36 @@ export default function DashboardContent() {
     loadData();
   };
 
-  const totalCarsValue = availableCars.reduce((acc, car) => {
-    const price = parseFloat(car.precio_vidriera.replace(/[^0-9.-]+/g, ""));
-    return acc + (isNaN(price) ? 0 : price);
-  }, 0);
+  const transacciones = getTransacciones();
+  const now = new Date();
+  const currentMonth = now.getMonth();
+  const currentYear = now.getFullYear();
+  const currentDay = now.getDate();
+  const lastMonth = currentMonth === 0 ? 11 : currentMonth - 1;
+  const lastMonthYear = currentMonth === 0 ? currentYear - 1 : currentYear;
+
+  const salesThisMonth = transacciones.filter((t) => {
+    if (t.tipo !== "venta") return false;
+    const d = new Date(t.fecha_creacion);
+    return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
+  }).length;
+
+  const salesLastMonthSameDay = transacciones.filter((t) => {
+    if (t.tipo !== "venta") return false;
+    const d = new Date(t.fecha_creacion);
+    return (
+      d.getMonth() === lastMonth &&
+      d.getFullYear() === lastMonthYear &&
+      d.getDate() <= currentDay
+    );
+  }).length;
+
+  const salesChangePercent =
+    salesLastMonthSameDay > 0
+      ? ((salesThisMonth - salesLastMonthSameDay) / salesLastMonthSameDay) * 100
+      : salesThisMonth > 0
+        ? 100
+        : 0;
 
   if (!mounted) {
     return (
@@ -723,18 +773,21 @@ export default function DashboardContent() {
           </label>
         </div>
 
-        <div className="rounded-xl border border-yellow-200 bg-yellow-50 p-4 dark:border-yellow-800 dark:bg-yellow-900/20">
+        <div className="rounded-xl border border-green-200 bg-green-50 p-4 dark:border-green-800 dark:bg-green-900/20">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium text-yellow-700 dark:text-yellow-400">
-                Valor Total
+              <p className="text-sm font-medium text-green-700 dark:text-green-400">
+                Vendidos este mes
               </p>
-              <p className="text-xl font-bold text-yellow-800 dark:text-yellow-300">
-                ${totalCarsValue.toLocaleString("es-AR")}
+              <p className="text-2xl font-bold text-green-800 dark:text-green-300">
+                {salesThisMonth}
+              </p>
+              <p className={`mt-1 text-xs font-medium ${salesChangePercent >= 0 ? "text-green-600" : "text-red-500"}`}>
+                {salesChangePercent >= 0 ? "↑" : "↓"} {Math.abs(salesChangePercent).toFixed(1)}% vs. mes anterior
               </p>
             </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-yellow-100">
-              <DollarSign className="size-5 text-yellow-600" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-green-100">
+              <ShoppingCart className="size-5 text-green-600" />
             </div>
           </div>
         </div>
@@ -1087,7 +1140,7 @@ export default function DashboardContent() {
                 .filter((n) => !n.oculta)
                 .map((note) => (
                   <Card
-                    key={note.id}
+                    key={note.id_nota || note.id}
                     className={`p-4 ${
                       note.tipo_nota === "gasto"
                         ? "border-l-4 border-l-red-500 bg-red-50"
@@ -1107,8 +1160,30 @@ export default function DashboardContent() {
                       </div>
                     )}
                     <p className="text-gray-700 dark:text-gray-300">
-                      {note.contenido}
+                      {note.contenido_nota || note.contenido}
                     </p>
+
+                    {note.notas_agregadas && note.notas_agregadas.length > 0 && (
+                      <div className="ml-4 mt-3 space-y-2 border-l-2 border-purple-200 pl-3">
+                        {note.notas_agregadas.map((sub, idx) => (
+                          <div key={idx} className="rounded-md bg-purple-50 p-2 dark:bg-purple-900/10">
+                            <p className="text-sm text-gray-600 dark:text-gray-400">
+                              {sub.contenido_nota}
+                            </p>
+                            <p className="mt-1 text-xs text-gray-400">
+                              {new Date(sub.fecha_creacion).toLocaleString("es-AR", {
+                                day: "2-digit",
+                                month: "2-digit",
+                                year: "numeric",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
                     <div className="mt-2 flex items-center justify-between">
                       <p className="text-xs text-gray-400">
                         Creada:{" "}
@@ -1119,7 +1194,7 @@ export default function DashboardContent() {
                           hour: "2-digit",
                           minute: "2-digit",
                         })}
-                        {note.fecha_modificacion !== note.fecha_creacion && (
+                        {note.fecha_modificacion && note.fecha_modificacion !== note.fecha_creacion && (
                           <span className="ml-2">
                             • Actualizada:{" "}
                             {new Date(note.fecha_modificacion).toLocaleString(
@@ -1752,7 +1827,7 @@ export default function DashboardContent() {
                   <input
                     type="file"
                     id="csvFileContactosImport"
-                    accept=".csv"
+                    accept=".csv,.xlsx,.xls"
                     onChange={handleContactFileChange}
                     className="absolute inset-0 w-full cursor-pointer opacity-0"
                   />
@@ -1766,7 +1841,7 @@ export default function DashboardContent() {
                       <span className="text-primary"> click to upload</span> or drag
                       and drop
                     </p>
-                    <p className="text-xs text-gray-4">CSV (max 5MB)</p>
+                    <p className="text-xs text-gray-4">CSV o Excel (.xlsx)</p>
                   </label>
                 </div>
 
@@ -2287,121 +2362,126 @@ function NoteForm({
   preselectedCarId?: string;
   onClose: () => void;
 }) {
-  const [contenido, setContenido] = useState(note?.contenido || "");
+  const [contenido_nota, setContenido] = useState("");
   const [idContacto, setIdContacto] = useState(
     note?.id_contacto || preselectedContactId || "",
   );
   const [idVehiculo, setIdVehiculo] = useState(
     note?.id_vehiculo || preselectedCarId || "",
   );
-  const [TipoNota, setTipoNota] = useState(note?.tipo_nota || "informativa");
-  const [monto, setMonto] = useState(note?.monto || "");
+  const [vehiculos, setVehiculos] = useState<Car[]>([]);
+  const [contactos, setContactos] = useState<Contact[]>([]);
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    setVehiculos(getCars().filter((c) => c.activo === "s" || c.estado === "disponible"));
+    setContactos(getContacts());
+  }, []);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const user = getCurrentUser();
     if (!user) return;
+    setLoading(true);
 
-    if (note) {
-      updateNote(note.id, {
-        contenido,
-        tipo_nota: TipoNota || "informativa",
-        id_contacto: idContacto || undefined,
-        id_vehiculo: idVehiculo || undefined,
-        monto: TipoNota === "gasto" ? monto : undefined,
-      });
-    } else {
-      saveNote({
-        id_usuario: user.id,
-        contenido,
-        tipo_nota: TipoNota || "informativa",
-        id_contacto: idContacto || undefined,
-        id_vehiculo: idVehiculo || undefined,
-        monto: TipoNota === "gasto" ? monto : undefined,
-      });
+    try {
+      if (note) {
+        const noteId = note.id_nota || note.id;
+        await notesApi.updateNote({
+          id_nota: noteId,
+          contenido_nota,
+        });
+      } else {
+        await notesApi.createNote({
+          contenido_nota,
+          id_contacto: idContacto || undefined,
+          id_vehiculo: idVehiculo || undefined,
+        });
+      }
+      onClose();
+    } catch (error) {
+      console.error("Error saving note:", error);
+      if (note) {
+        updateNote(note.id, { contenido: contenido_nota });
+      } else {
+        saveNote({
+          id_usuario: user.id,
+          contenido: contenido_nota,
+          id_contacto: idContacto || undefined,
+          id_vehiculo: idVehiculo || undefined,
+        });
+      }
+      onClose();
+    } finally {
+      setLoading(false);
     }
-    onClose();
   };
 
   return (
     <form onSubmit={handleSubmit} className="grid gap-4 py-4">
-      <div className="grid gap-2">
-        <Label htmlFor="tipoNota">Tipo de Nota</Label>
-        <Select
-          value={TipoNota}
-          onChange={(e) =>
-            setTipoNota(e.target.value as "informativa" | "gasto")
-          }
-        >
-          <option value="informativa">Informativa</option>
-          <option value="gasto">Gasto</option>
-        </Select>
-        <p className="text-xs text-gray-500">
-          Las notas de tipo &quot;Gasto&quot; se muestran resaltadas en rojo con
-          el monto.
-        </p>
-      </div>
-      {TipoNota === "gasto" && (
-        <div className="grid gap-2">
-          <Label htmlFor="monto">Monto ($)</Label>
-          <Input
-            id="monto"
-            type="number"
-            placeholder="0"
-            min="0"
-            step="0.01"
-            value={monto}
-            onChange={(e) => setMonto(e.target.value)}
-          />
+      {note && (
+        <div className="rounded-md border border-purple-200 bg-purple-50 p-3 dark:border-purple-800 dark:bg-purple-900/20">
+          <Label className="text-xs text-purple-600">Nota original</Label>
+          <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+            {note.contenido_nota || note.contenido}
+          </p>
         </div>
       )}
       <div className="grid gap-2">
-        <Label htmlFor="contenido">Contenido</Label>
+        <Label htmlFor="contenido">
+          {note ? "Agregar a la nota" : "Contenido"}
+        </Label>
         <Textarea
           id="contenido"
-          value={contenido}
+          value={contenido_nota}
           onChange={(e) => setContenido(e.target.value)}
           required
           rows={5}
-          placeholder="Escribe tu nota aquí..."
+          placeholder={note ? "Escribe contenido adicional..." : "Escribe tu nota aquí..."}
         />
       </div>
-      <div className="grid gap-2">
-        <Label htmlFor="idVehiculo">Vehículo (opcional)</Label>
-        <Select
-          value={idVehiculo}
-          onChange={(e) => setIdVehiculo(e.target.value)}
-        >
-          <option value="">Sin vehículo</option>
-          {getCars()
-            .filter((c) => c.activo === "s" || c.estado === "disponible")
-            .map((c) => (
-              <option key={c.id_vehiculo} value={c.id_vehiculo}>
-                {c.fabricante} {c.modelo} ({c.anio_fabricacion || c.anio || ""})
-              </option>
-            ))}
-        </Select>
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="idContacto">Contacto (opcional)</Label>
-        <Select
-          value={idContacto}
-          onChange={(e) => setIdContacto(e.target.value)}
-        >
-          <option value="">Sin contacto</option>
-          {getContacts().map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.nombre_completo}
-            </option>
-          ))}
-        </Select>
-      </div>
+      {!note && (
+        <>
+          <div className="grid gap-2">
+            <Label htmlFor="idVehiculo">Vehículo (opcional)</Label>
+            <Select
+              value={idVehiculo}
+              onChange={(e) => setIdVehiculo(e.target.value)}
+            >
+              <option value="">Sin vehículo</option>
+              {vehiculos.map((c) => (
+                <option key={c.id_vehiculo} value={c.id_vehiculo}>
+                  {c.fabricante} {c.modelo} ({c.anio_fabricacion || c.anio || ""})
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="idContacto">Contacto (opcional)</Label>
+            <Select
+              value={idContacto}
+              onChange={(e) => setIdContacto(e.target.value)}
+            >
+              <option value="">Sin contacto</option>
+              {contactos.map((c) => (
+                <option key={c.id_contacto || c.id} value={c.id_contacto || c.id}>
+                  {c.nombre_completo}
+                </option>
+              ))}
+            </Select>
+          </div>
+        </>
+      )}
       <DialogFooter className="mt-4">
         <Button type="button" variant="outline" onClick={onClose}>
           Cancelar
         </Button>
-        <Button type="submit" className="bg-purple-600 hover:bg-purple-700">
-          {note ? "Guardar" : "Agregar"}
+        <Button
+          type="submit"
+          className="bg-purple-600 hover:bg-purple-700"
+          disabled={loading}
+        >
+          {loading ? "Guardando..." : note ? "Agregar a nota" : "Agregar"}
         </Button>
       </DialogFooter>
     </form>

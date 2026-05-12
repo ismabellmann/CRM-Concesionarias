@@ -1,68 +1,37 @@
 import { fetchApi } from "./base";
-
-export type TipoNota = "informativa" | "gasto";
-
-export interface Note {
-  id: string;
-  id_usuario: string;
-  id_contacto?: string;
-  id_vehiculo?: string;
-  tipo_nota?: TipoNota;
-  monto?: string;
-  contenido: string;
-  fecha_creacion: string;
-  fecha_modificacion: string;
-  oculta?: boolean;
-}
-
-export interface NoteCreate {
-  contenido: string;
-  tipo_nota?: TipoNota;
-  id_contacto?: string;
-  id_vehiculo?: string;
-  monto?: string;
-}
-
-export interface NoteUpdate extends Partial<NoteCreate> {
-  oculta?: boolean;
-}
+import type { Note, NotaAgregada, NoteCreate, NoteUpdate } from "@/types";
 
 export const notesApi = {
   getNotes: async (): Promise<Note[]> => {
-    const response = await fetchApi("/notes");
+    const response = await fetchApi("/notes/getTodasNotas");
     return response.json();
   },
 
   getNote: async (id: string): Promise<Note> => {
-    const response = await fetchApi(`/notes/${id}`);
+    const response = await fetchApi(`/notes/getNota?id=${id}`);
     return response.json();
   },
 
   getNotesByVehicle: async (vehicleId: string): Promise<Note[]> => {
-    const response = await fetchApi(`/notes?vehiculo=${vehicleId}`);
+    const response = await fetchApi(`/notes/getNotasByVehiculo?id_vehiculo=${vehicleId}`);
     return response.json();
   },
 
   getNotesByContact: async (contactId: string): Promise<Note[]> => {
-    const response = await fetchApi(`/notes?contacto=${contactId}`);
-    return response.json();
-  },
-
-  getGastos: async (): Promise<Note[]> => {
-    const response = await fetchApi("/notes?tipo=gasto");
+    const response = await fetchApi(`/notes/getNotasByContacto?id_contacto=${contactId}`);
     return response.json();
   },
 
   createNote: async (data: NoteCreate): Promise<Note> => {
-    const response = await fetchApi("/notes", {
+    const response = await fetchApi("/notes/registroNota", {
       method: "POST",
       body: JSON.stringify(data),
     });
     return response.json();
   },
 
-  updateNote: async (id: string, data: NoteUpdate): Promise<Note> => {
-    const response = await fetchApi(`/notes/${id}`, {
+  updateNote: async (data: NoteUpdate): Promise<Note> => {
+    const response = await fetchApi("/notes/updateNota", {
       method: "PUT",
       body: JSON.stringify(data),
     });
@@ -70,13 +39,11 @@ export const notesApi = {
   },
 
   deleteNote: async (id: string): Promise<void> => {
-    await fetchApi(`/notes/${id}`, { method: "DELETE" });
+    await fetchApi(`/notes/deleteNota?id=${id}`, { method: "DELETE" });
   },
 
-  hideNote: async (id: string): Promise<Note> => {
-    const response = await fetchApi(`/notes/${id}/hide`, {
-      method: "POST",
-    });
+  getNotasAgregadas: async (notaId: string): Promise<NotaAgregada[]> => {
+    const response = await fetchApi(`/notes/getNotasAgregadas?id_nota=${notaId}`);
     return response.json();
   },
 };

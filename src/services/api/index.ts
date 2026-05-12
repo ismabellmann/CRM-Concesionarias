@@ -34,4 +34,5 @@ export type {
   NoteCreate,
   NoteUpdate,
   TipoNota,
-} from "./notes";
+  NotaAgregada,
+} from "@/types";

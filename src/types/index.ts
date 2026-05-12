@@ -76,15 +76,37 @@ export type TipoNota = "informativa" | "gasto";
 
 export interface Note {
   id: string;
+  id_nota?: string;
   id_usuario: string;
   id_contacto?: string;
   id_vehiculo?: string;
   tipo_nota?: "gasto" | "informativa";
   monto?: string;
   contenido: string;
+  contenido_nota?: string;
   fecha_creacion: string;
   fecha_modificacion: string;
   oculta?: boolean;
+  notas_agregadas?: NotaAgregada[];
+}
+
+export interface NotaAgregada {
+  id_notas: string;
+  id_usuarios: string;
+  contenido_nota: string;
+  fecha_creacion: string;
+  fecha_modificacion: string | null;
+}
+
+export interface NoteCreate {
+  contenido_nota: string;
+  id_contacto?: string;
+  id_vehiculo?: string;
+}
+
+export interface NoteUpdate {
+  id_nota: string;
+  contenido_nota: string;
 }
 
 export interface User {
