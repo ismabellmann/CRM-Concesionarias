@@ -161,8 +161,10 @@ export function CarModal({
           precio_info: precioInfo,
           precio_cliente: precioCliente,
           precio_vidriera: precioVidriera,
-          id_contacto: idContacto || undefined,
+          id_contacto: idContacto,
           tipo_consecion: tipoConsecion,
+          anio_fabricacion: anio ? parseInt(anio) : undefined,
+          fecha_recibido: fechaRecibido,
         });
       } else {
         const anioFabricacion = anio

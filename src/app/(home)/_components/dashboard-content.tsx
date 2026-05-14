@@ -1219,79 +1219,121 @@ export default function DashboardContent() {
       </Dialog>
 
       <Dialog open={carDetailOpen} onOpenChange={setCarDetailOpen}>
-        <DialogContent className="sm:max-w-[550px]">
+        <DialogContent className="sm:max-w-[800px]">
           <DialogHeader>
             <DialogTitle>
               {selectedCarForDetail?.fabricante} {selectedCarForDetail?.modelo}
             </DialogTitle>
           </DialogHeader>
           {selectedCarForDetail && (
-            <div className="space-y-6 py-4">
-              <div className="rounded-lg border bg-gray-50 p-4">
-                <h3 className="mb-2 text-sm font-semibold text-gray-500 uppercase tracking-wide">Información</h3>
-                <div className="grid grid-cols-2 gap-3 text-sm">
-                  <div>
-                    <p className="text-gray-400">Patente</p>
-                    <p className="font-medium">{selectedCarForDetail.patente}</p>
-                  </div>
-                  <div>
-                    <p className="text-gray-400">Año</p>
-                    <p className="font-medium">{getCarYear(selectedCarForDetail)}</p>
-                  </div>
-                  <div>
-                    <p className="text-gray-400">Color</p>
-                    <p className="font-medium">{selectedCarForDetail.color}</p>
-                  </div>
-                  <div>
-                    <p className="text-gray-400">Kilómetros</p>
-                    <p className="font-medium">{selectedCarForDetail.kilometros} km</p>
-                  </div>
-                  <div>
-                    <p className="text-gray-400">Caja</p>
-                    <p className="font-medium capitalize">{selectedCarForDetail.tipo_caja === "automatico" ? "Automático" : "Manual"}</p>
-                  </div>
-                  <div>
-                    <p className="text-gray-400">Precio</p>
-                    <p className="font-bold text-green-600">{formatMoney(selectedCarForDetail.precio_vidriera)}</p>
+            <div className="py-4">
+              {selectedCarForDetail.imagenes && selectedCarForDetail.imagenes.length > 0 && (
+                <div className="relative mb-4 -mx-6 -mt-2">
+                  <img
+                    src={selectedCarForDetail.imagenes[previewImageIndex]}
+                    alt="Vehículo"
+                    className="h-64 w-full object-cover"
+                  />
+                  {selectedCarForDetail.imagenes.length > 1 && (
+                    <>
+                      <button
+                        onClick={() => setPreviewImageIndex(
+                          (prev) => (prev - 1 + selectedCarForDetail.imagenes.length) % selectedCarForDetail.imagenes.length
+                        )}
+                        className="absolute left-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white hover:bg-black/60"
+                      >
+                        <svg className="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
+                      </button>
+                      <button
+                        onClick={() => setPreviewImageIndex(
+                          (prev) => (prev + 1) % selectedCarForDetail.imagenes.length
+                        )}
+                        className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white hover:bg-black/60"
+                      >
+                        <svg className="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
+                      </button>
+                      <span className="absolute bottom-2 right-2 rounded-full bg-black/50 px-2 py-0.5 text-xs text-white">
+                        {previewImageIndex + 1}/{selectedCarForDetail.imagenes.length}
+                      </span>
+                    </>
+                  )}
+                </div>
+              )}
+              <div className="flex gap-6">
+                <div className="w-64 shrink-0">
+                  <div className="space-y-3 text-sm">
+                    <div className="flex justify-between border-b pb-2">
+                      <span className="text-gray-400">Patente</span>
+                      <span className="font-medium">{selectedCarForDetail.patente}</span>
+                    </div>
+                    <div className="flex justify-between border-b pb-2">
+                      <span className="text-gray-400">Año</span>
+                      <span className="font-medium">{getCarYear(selectedCarForDetail)}</span>
+                    </div>
+                    <div className="flex justify-between border-b pb-2">
+                      <span className="text-gray-400">Color</span>
+                      <span className="font-medium">{selectedCarForDetail.color}</span>
+                    </div>
+                    <div className="flex justify-between border-b pb-2">
+                      <span className="text-gray-400">Kilómetros</span>
+                      <span className="font-medium">{selectedCarForDetail.kilometros} km</span>
+                    </div>
+                    <div className="flex justify-between border-b pb-2">
+                      <span className="text-gray-400">Caja</span>
+                      <span className="font-medium capitalize">{selectedCarForDetail.tipo_caja === "automatico" ? "Automático" : "Manual"}</span>
+                    </div>
+                    <div className="flex justify-between border-b pb-2">
+                      <span className="text-gray-400">Precio</span>
+                      <span className="font-bold text-green-600">{formatMoney(selectedCarForDetail.precio_vidriera)}</span>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div>
-                <h3 className="mb-2 text-sm font-semibold text-gray-500 uppercase tracking-wide">Notas</h3>
-                {(() => {
-                  const vehicleNotes = notes.filter(
-                    (n) => n.id_vehiculo === selectedCarForDetail.id_vehiculo && !n.oculta
-                  );
-                  if (vehicleNotes.length === 0) {
-                    return <p className="text-sm text-gray-400">Sin notas</p>;
-                  }
-                  return (
-                    <div className="max-h-48 space-y-2 overflow-y-auto">
-                      {vehicleNotes.map((note) => (
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Notas</h3>
+                    <button
+                      onClick={() => {
+                        setCarDetailOpen(false);
+                        openNoteModal(null, selectedCarForDetail.id_vehiculo, undefined);
+                      }}
+                      className="text-xs font-medium text-purple-600 hover:text-purple-700"
+                    >
+                      + Agregar
+                    </button>
+                  </div>
+                  <div className="h-72 space-y-3 overflow-y-auto pr-1">
+                    {(() => {
+                      const vehicleNotes = notes
+                        .filter((n) => n.id_vehiculo === selectedCarForDetail.id_vehiculo && !n.oculta)
+                        .sort((a, b) => new Date(b.fecha_creacion).getTime() - new Date(a.fecha_creacion).getTime());
+                      if (vehicleNotes.length === 0) {
+                        return <p className="text-sm text-gray-400">Sin notas</p>;
+                      }
+                      return vehicleNotes.map((note) => (
                         <div
                           key={note.id_nota || note.id}
-                          className="cursor-pointer rounded-md border bg-gray-50 p-3 hover:bg-gray-100"
+                          className="cursor-pointer border-b border-gray-200 py-2 last:border-b-0 hover:bg-gray-50/50"
                           onClick={() => openNoteModal(note)}
                         >
                           <p className="text-sm text-gray-700">{note.contenido_nota || note.contenido}</p>
                           {note.notas_agregadas && note.notas_agregadas.length > 0 && (
-                            <div className="mt-2 space-y-1 border-l-2 border-purple-200 pl-2">
+                            <div className="mt-1 space-y-0.5 border-l-2 border-purple-200 pl-2">
                               {note.notas_agregadas.map((sub, idx) => (
                                 <p key={idx} className="text-xs text-gray-500">{sub.contenido_nota}</p>
                               ))}
                             </div>
                           )}
-                          <p className="mt-1 text-xs text-gray-400">
+                          <p className="mt-0.5 text-xs text-gray-400">
                             {new Date(note.fecha_creacion).toLocaleString("es-AR", {
-                              day: "2-digit", month: "2-digit", year: "numeric",
+                              day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
                             })}
                           </p>
                         </div>
-                      ))}
-                    </div>
-                  );
-                })()}
+                      ));
+                    })()}
+                  </div>
+                </div>
               </div>
             </div>
           )}
@@ -1299,18 +1341,6 @@ export default function DashboardContent() {
             <Button variant="outline" onClick={() => setCarDetailOpen(false)}>
               Cerrar
             </Button>
-            {selectedCarForDetail && (
-              <Button
-                onClick={() => {
-                  setCarDetailOpen(false);
-                  openNoteModal(null, selectedCarForDetail.id_vehiculo, undefined);
-                }}
-                className="bg-purple-600 hover:bg-purple-700"
-              >
-                <FileText className="mr-1 size-4" />
-                Agregar Nota
-              </Button>
-            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -2241,7 +2271,13 @@ function CarForm({
   const [anio, setAnio] = useState(car?.anio?.toString() || "");
   const [color, setColor] = useState(car?.color || "");
   const [kilometros, setKilometros] = useState(car?.kilometros || "");
-  const [tipoCaja, setTipoCaja] = useState(car?.tipo_caja || "automatico");
+  const [tipoCaja, setTipoCaja] = useState<"manual" | "automatico">(
+    car?.tipo_caja === "1" || car?.tipo_caja === "automatico" ? "automatico" : "manual",
+  );
+  const [tipoConcesion, setTipoConcesion] = useState(
+    (car as any)?.tipo_consecion || "compra",
+  );
+  const [idContacto, setIdContacto] = useState(car?.id_contacto || "");
   const [tipoCombustible, setTipoCombustible] = useState<TipoCombustible>(
     (car?.tipo_combustible as TipoCombustible) || "nafta",
   );
@@ -2250,7 +2286,9 @@ function CarForm({
   const [precioVidriera, setPrecioVidriera] = useState(
     car?.precio_vidriera || "",
   );
-  const [moneda, setMoneda] = useState<0 | 1>(car?.moneda ?? 1);
+  const [moneda, setMoneda] = useState<0 | 1>(
+    (car as any)?.tipos_precios ?? car?.moneda ?? 1,
+  );
   const [fechaRecibido, setFechaRecibido] = useState(
     car?.fecha_recibido ||
       initialData?.fechaRecibido ||
@@ -2276,8 +2314,11 @@ function CarForm({
           precio_info: precioInfo,
           precio_cliente: precioCliente,
           precio_vidriera: precioVidriera,
-          moneda,
-          tipo_consecion: "compra",
+          id_contacto: idContacto,
+          tipos_precios: moneda,
+          tipo_consecion: tipoConcesion,
+          anio_fabricacion: anio ? parseInt(anio) : undefined,
+          fecha_recibido: fechaRecibido,
         });
       } else {
         const payload = {
@@ -2291,8 +2332,8 @@ function CarForm({
           precio_info: precioInfo,
           precio_cliente: precioCliente,
           precio_vidriera: precioVidriera,
-          moneda,
-          tipo_consecion: "compra",
+          tipos_precios: moneda,
+          tipo_consecion: tipoConcesion,
           anio_fabricacion: anio ? parseInt(anio) : new Date().getFullYear(),
         };
         console.log("Payload registroVehiculo:", payload);
@@ -2445,26 +2486,25 @@ function CarForm({
         </div>
         <div className="grid gap-2">
           <Label htmlFor="precioVidriera">Precio Vidriera</Label>
-          <div className="flex gap-2">
-            <Input
-              id="precioVidriera"
-              value={precioVidriera}
-              onChange={(e) => setPrecioVidriera(e.target.value)}
-              required
-              placeholder="$28000"
-              className="flex-1"
-            />
-            <select
-              id="moneda"
-              value={moneda}
-              onChange={(e) => setMoneda(parseInt(e.target.value) as 0 | 1)}
-              className="rounded border border-gray-300 px-2 text-sm"
-            >
-              <option value={1}>AR$</option>
-              <option value={0}>U$D</option>
-            </select>
-          </div>
+          <Input
+            id="precioVidriera"
+            value={precioVidriera}
+            onChange={(e) => setPrecioVidriera(e.target.value)}
+            required
+            placeholder="$28000"
+          />
         </div>
+      </div>
+      <div className="flex justify-end">
+        <select
+          id="moneda"
+          value={moneda}
+          onChange={(e) => setMoneda(parseInt(e.target.value) as 0 | 1)}
+          className="rounded border border-gray-300 px-3 py-2 text-sm"
+        >
+          <option value={1}>AR$ - Pesos Argentinos</option>
+          <option value={0}>U$D - Dólares</option>
+        </select>
       </div>
       <DialogFooter className="mt-4">
         <Button type="button" variant="outline" onClick={onClose}>

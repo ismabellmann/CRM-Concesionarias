@@ -136,7 +136,7 @@ export const carsApi = {
     tipo_consecion: string;
     kilometros: string;
     anio_fabricacion: number;
-    moneda?: 0 | 1;
+    tipos_precios?: 0 | 1;
   }): Promise<Car> => {
     const response = await fetchApi("/inv/registroVehiculo", {
       method: "POST",
@@ -164,7 +164,9 @@ export const carsApi = {
     tipo_combustible: string;
     tipo_consecion: string;
     kilometros: string;
-    moneda?: 0 | 1;
+    anio_fabricacion?: number;
+    fecha_recibido?: string;
+    tipos_precios?: 0 | 1;
   }): Promise<Car> => {
     const response = await fetchApi("/inv/actualizoVehiculo", {
       method: "PUT",

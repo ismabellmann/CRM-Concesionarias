@@ -229,82 +229,70 @@ export function ImagePreviewModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-hidden p-0 sm:max-w-[800px]">
-        <div className="flex flex-col md:flex-row">
-          <div className="relative flex-1 bg-black">
-            <img
-              src={imagenes[validIndex].url}
-              alt={`Imagen ${validIndex + 1}`}
-              className="h-full w-full object-contain"
-              style={{ maxHeight: "60vh" }}
-            />
-            {imagenes.length > 1 && (
-              <>
-                <button
-                  onClick={() =>
-                    onIndexChange(
-                      (validIndex - 1 + imagenes.length) % imagenes.length,
-                    )
-                  }
-                  className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-white/80 p-2 hover:bg-white"
-                >
-                  ←
-                </button>
-                <button
-                  onClick={() =>
-                    onIndexChange((validIndex + 1) % imagenes.length)
-                  }
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-white/80 p-2 hover:bg-white"
-                >
-                  →
-                </button>
-                <div className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-white">
-                  {validIndex + 1} / {imagenes.length}
+      <DialogContent className="max-h-[90vh] overflow-hidden p-0 sm:max-w-[90vw]">
+        <div className="relative h-[90vh] bg-black">
+          <img
+            src={imagenes[validIndex].url}
+            alt={`Imagen ${validIndex + 1}`}
+            className="h-full w-full object-cover"
+          />
+
+          {imagenes.length > 1 && (
+            <>
+              <button
+                onClick={() =>
+                  onIndexChange(
+                    (validIndex - 1 + imagenes.length) % imagenes.length,
+                  )
+                }
+                className="absolute left-4 top-1/2 -translate-y-1/2 rounded-full bg-white/20 p-3 text-white backdrop-blur-sm hover:bg-white/40"
+              >
+                <svg className="size-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
+              </button>
+              <button
+                onClick={() =>
+                  onIndexChange((validIndex + 1) % imagenes.length)
+                }
+                className="absolute right-4 top-1/2 -translate-y-1/2 rounded-full bg-white/20 p-3 text-white backdrop-blur-sm hover:bg-white/40"
+              >
+                <svg className="size-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
+              </button>
+            </>
+          )}
+
+          <div className="absolute bottom-6 left-6 right-6 rounded-lg bg-gray-100/95 p-4">
+            <div className="flex items-end justify-between">
+              <div>
+                <h3 className="text-xl font-bold text-gray-900">
+                  {carInfo.fabricante} {carInfo.modelo}
+                </h3>
+                <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-600">
+                  <span>{carInfo.anio}</span>
+                  <span>{carInfo.color}</span>
+                  <span>{carInfo.kilometros} km</span>
+                  <span>{carInfo.tipo_caja === "automatico" ? "Automático" : "Manual"}</span>
                 </div>
-              </>
-            )}
-          </div>
-          <div className="w-full border-t p-4 md:w-64 md:border-l md:border-t-0">
-            <h3 className="mb-2 text-lg font-bold">
-              {carInfo.fabricante} {carInfo.modelo}
-            </h3>
-            <div className="space-y-1 text-sm text-gray-600">
-              <p>
-                <strong>Año:</strong> {carInfo.anio}
-              </p>
-              <p>
-                <strong>Color:</strong> {carInfo.color}
-              </p>
-              <p>
-                <strong>Kilómetros:</strong> {carInfo.kilometros}
-              </p>
-              <p>
-                <strong>Caja:</strong>{" "}
-                {carInfo.tipo_caja === "automatico" ? "Automático" : "Manual"}
-              </p>
-              <p className="text-lg font-bold text-green-600">
-                {carInfo.precio_vidriera}
-              </p>
+              </div>
+              <div className="text-right">
+                <p className="text-2xl font-bold text-green-600">$ {carInfo.precio_vidriera}</p>
+              </div>
             </div>
             {imagenes.length > 1 && (
-              <div className="mt-4 grid grid-cols-4 gap-1">
-                {imagenes.map((img, index) => (
+              <div className="mt-3 flex items-center justify-center gap-1">
+                {imagenes.map((_, index) => (
                   <button
                     key={index}
                     onClick={() => onIndexChange(index)}
-                    className={`aspect-square overflow-hidden rounded border ${
-                      index === currentIndex
-                        ? "border-blue-500"
-                        : "border-gray-300"
+                    className={`h-1.5 rounded-full transition-all ${
+                      index === validIndex
+                        ? "w-6 bg-white"
+                        : "w-1.5 bg-white/40 hover:bg-white/60"
                     }`}
-                  >
-                    <img
-                      src={img}
-                      alt=""
-                      className="h-full w-full object-cover"
-                    />
-                  </button>
+                  />
                 ))}
+                <span className="ml-3 text-xs text-gray-500">
+                  {validIndex + 1} / {imagenes.length}
+                </span>
               </div>
             )}
           </div>
