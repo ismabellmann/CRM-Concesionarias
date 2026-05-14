@@ -2244,7 +2244,7 @@ export default function DashboardContent() {
           carInfo={{
             fabricante: selectedCarForImages.fabricante,
             modelo: selectedCarForImages.modelo,
-            anio: selectedCarForImages.anio || 0,
+            anio: selectedCarForImages.anio || parseInt(selectedCarForImages.anio_fabricacion || "0") || 0,
             color: selectedCarForImages.color,
             kilometros: selectedCarForImages.kilometros,
             tipo_caja: selectedCarForImages.tipo_caja,
