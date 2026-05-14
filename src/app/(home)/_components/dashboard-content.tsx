@@ -142,6 +142,9 @@ export default function DashboardContent() {
   const [contactFileName, setContactFileName] = useState("");
   const [importTab, setImportTab] = useState<"vehiculos" | "contactos">("vehiculos");
 
+  const [contactDetailOpen, setContactDetailOpen] = useState(false);
+  const [selectedContactForDetail, setSelectedContactForDetail] = useState<Contact | null>(null);
+
   const [sortFilterOpen, setSortFilterOpen] = useState(false);
   const [sortField, setSortField] = useState<string>("");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
@@ -1020,14 +1023,21 @@ export default function DashboardContent() {
             </h2>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
               {contacts.map((contact) => (
-                <Card key={contact.id_contacto || contact.id} className="p-4">
+                <Card
+                  key={contact.id_contacto || contact.id}
+                  className="cursor-pointer p-4 hover:shadow-lg"
+                  onClick={() => {
+                    setSelectedContactForDetail(contact);
+                    setContactDetailOpen(true);
+                  }}
+                >
                   <div className="flex items-center gap-3">
                     <div className="flex h-10 w-10 items-center justify-center rounded-full bg-green-100">
                       <span className="text-sm font-medium text-green-600">
                         {contact.nombre_completo.charAt(0)}
                       </span>
                     </div>
-                    <div>
+                    <div className="flex-1">
                       <p className="font-medium text-gray-900 dark:text-white">
                         {contact.nombre_completo}
                       </p>
@@ -1041,7 +1051,10 @@ export default function DashboardContent() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => openContactModal(contact)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openContactModal(contact);
+                      }}
                       className="text-green-600"
                     >
                       Editar
@@ -1049,7 +1062,10 @@ export default function DashboardContent() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => openNoteModal(null, undefined, contact.id)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openNoteModal(null, undefined, contact.id_contacto || contact.id);
+                      }}
                       className="text-purple-600"
                     >
                       Agregar Nota
@@ -1060,6 +1076,127 @@ export default function DashboardContent() {
             </div>
           </div>
         )}
+
+      <Dialog open={contactDetailOpen} onOpenChange={setContactDetailOpen}>
+        <DialogContent className="sm:max-w-[600px]">
+          <DialogHeader>
+            <DialogTitle>{selectedContactForDetail?.nombre_completo}</DialogTitle>
+          </DialogHeader>
+          {selectedContactForDetail && (
+            <div className="space-y-6 py-4">
+              <div className="rounded-lg border bg-gray-50 p-4">
+                <h3 className="mb-2 text-sm font-semibold text-gray-500 uppercase tracking-wide">Información</h3>
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div>
+                    <p className="text-gray-400">Email</p>
+                    <p className="font-medium">{selectedContactForDetail.email}</p>
+                  </div>
+                  <div>
+                    <p className="text-gray-400">Teléfono</p>
+                    <p className="font-medium">{selectedContactForDetail.telefono}</p>
+                  </div>
+                  {selectedContactForDetail.cuil && (
+                    <div>
+                      <p className="text-gray-400">CUIL</p>
+                      <p className="font-medium">{selectedContactForDetail.cuil}</p>
+                    </div>
+                  )}
+                  {selectedContactForDetail.fecha_nac && (
+                    <div>
+                      <p className="text-gray-400">Fecha de Nac.</p>
+                      <p className="font-medium">{selectedContactForDetail.fecha_nac}</p>
+                    </div>
+                  )}
+                  {selectedContactForDetail.intencion && selectedContactForDetail.intencion !== "ninguna" && (
+                    <div>
+                      <p className="text-gray-400">Intención</p>
+                      <p className="font-medium capitalize">{selectedContactForDetail.intencion}</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <h3 className="mb-2 text-sm font-semibold text-gray-500 uppercase tracking-wide">
+                  Vehículos vinculados
+                </h3>
+                {(() => {
+                  const contactId = selectedContactForDetail.id_contacto || selectedContactForDetail.id;
+                  const linkedCars = cars.filter((c) => c.id_contacto === contactId);
+                  if (linkedCars.length === 0) {
+                    return <p className="text-sm text-gray-400">Sin vehículos vinculados</p>;
+                  }
+                  return (
+                    <div className="space-y-2">
+                      {linkedCars.map((car) => (
+                        <div key={car.id_vehiculo} className="flex items-center justify-between rounded-md border p-3">
+                          <div>
+                            <p className="font-medium text-sm">{car.fabricante} {car.modelo}</p>
+                            <p className="text-xs text-gray-500">{car.patente} • {car.kilometros} km • {car.anio_fabricacion || car.anio || ""}</p>
+                          </div>
+                          <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${car.activo === "s" ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
+                            {car.activo === "s" ? "Disponible" : "Vendido"}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
+              </div>
+
+              <div>
+                <h3 className="mb-2 text-sm font-semibold text-gray-500 uppercase tracking-wide">
+                  Notas
+                </h3>
+                {(() => {
+                  const contactId = selectedContactForDetail.id_contacto || selectedContactForDetail.id;
+                  const linkedNotes = notes.filter((n) => (n.id_contacto === contactId) && !n.oculta);
+                  if (linkedNotes.length === 0) {
+                    return <p className="text-sm text-gray-400">Sin notas</p>;
+                  }
+                  return (
+                    <div className="space-y-2 max-h-48 overflow-y-auto">
+                      {linkedNotes.map((note) => (
+                        <div key={note.id_nota || note.id} className="rounded-md border bg-gray-50 p-3">
+                          <p className="text-sm text-gray-700">{(note.contenido_nota || note.contenido)}</p>
+                          <p className="mt-1 text-xs text-gray-400">
+                            {new Date(note.fecha_creacion).toLocaleString("es-AR", {
+                              day: "2-digit", month: "2-digit", year: "numeric",
+                            })}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setContactDetailOpen(false);
+                setSelectedContactForDetail(null);
+              }}
+            >
+              Cerrar
+            </Button>
+            {selectedContactForDetail && (
+              <Button
+                onClick={() => {
+                  setContactDetailOpen(false);
+                  openNoteModal(null, undefined, selectedContactForDetail.id_contacto || selectedContactForDetail.id);
+                }}
+                className="bg-purple-600 hover:bg-purple-700"
+              >
+                <FileText className="mr-1 size-4" />
+                Agregar Nota
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {(filter === "todos" || filter === "vehiculos") && showVendidas && soldCars.length > 0 && (
           <div className="mt-8">
