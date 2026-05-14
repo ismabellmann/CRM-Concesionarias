@@ -20,6 +20,8 @@ interface SortFilterModalProps {
   currentDirection?: SortDirection;
   onViewChange: (view: ViewMode) => void;
   onSortChange: (sort: SortField, direction: SortDirection) => void;
+  showVendidas?: boolean;
+  onShowVendidasChange?: (show: boolean) => void;
 }
 
 const SORT_OPTIONS: Record<string, SortOption[]> = {
@@ -54,6 +56,8 @@ export function SortFilterModal({
   currentDirection = "asc",
   onViewChange,
   onSortChange,
+  showVendidas,
+  onShowVendidasChange,
 }: SortFilterModalProps) {
   const [view, setView] = useState<ViewMode>(currentView);
   const [sortField, setSortField] = useState<SortField>(currentSort || "");
@@ -95,6 +99,8 @@ export function SortFilterModal({
         <div className="space-y-6">
           {type === "vehiculos" && (
             <>
+
+
               <div>
                 <label className="mb-2 block text-sm font-medium text-gray-700">
                   Rango de Precio
@@ -130,6 +136,7 @@ export function SortFilterModal({
                   />
                 </div>
               </div>
+              
             </>
           )}
 
@@ -150,6 +157,19 @@ export function SortFilterModal({
               ))}
             </select>
           </div>
+
+                        <div className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  id="showVendidas"
+                  checked={showVendidas || false}
+                  onChange={(e) => onShowVendidasChange?.(e.target.checked)}
+                  className="rounded border-gray-3"
+                />
+                <label htmlFor="showVendidas" className="text-sm font-medium text-gray-700 cursor-pointer">
+                  Mostrar vendidos
+                </label>
+              </div>
 
           {sortField && (
             <div>
@@ -181,6 +201,10 @@ export function SortFilterModal({
                 </button>
               </div>
             </div>
+            
+
+
+
           )}
 
           <div className="flex justify-end gap-3 pt-4">

@@ -780,19 +780,6 @@ export default function DashboardContent() {
           </div>
         </button>
 
-        <div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-dark">
-          <input
-            type="checkbox"
-            id="showVendidas"
-            checked={showVendidas}
-            onChange={(e) => setShowVendidas(e.target.checked)}
-            className="rounded border-gray-3"
-          />
-          <label htmlFor="showVendidas" className="text-sm font-medium text-gray-500">
-            Mostrar vendidas ({soldCars.length})
-          </label>
-        </div>
-
         <div className="rounded-xl border border-green-200 bg-green-50 p-4 dark:border-green-800 dark:bg-green-900/20">
           <div className="flex items-center justify-between">
             <div>
@@ -862,14 +849,6 @@ export default function DashboardContent() {
           <Upload className="size-4" />
           <span>Importar</span>
         </Button>
-        <Button
-          variant="outline"
-          className="gap-2 border-gray-300 text-gray-600 hover:bg-gray-50"
-          onClick={() => setSortFilterOpen(true)}
-        >
-          <ArrowUpDown className="size-4" />
-          <span>Filtrar</span>
-        </Button>
       </div>
 
       <SortFilterModal
@@ -883,14 +862,27 @@ export default function DashboardContent() {
           setSortField(field);
           setSortDirection(direction);
         }}
+        showVendidas={showVendidas}
+        onShowVendidasChange={setShowVendidas}
       />
 
       {(filter === "todos" || filter === "vehiculos") &&
         filteredCars.length > 0 && (
           <div className="mt-8">
-            <h2 className="mb-4 text-xl font-bold text-gray-900 dark:text-white">
-              Vehículos Disponibles ({availableCars.length})
-            </h2>
+            <div className="mb-4 flex items-center gap-6">
+              <h2 className="text-xl font-bold text-gray-900 dark:text-white">
+                Vehículos Disponibles ({availableCars.length})
+              </h2>
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-2 border-gray-300 text-gray-600 hover:bg-gray-50"
+                onClick={() => setSortFilterOpen(true)}
+              >
+                <ArrowUpDown className="size-4" />
+                <span>Filtrar</span>
+              </Button>
+            </div>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
               {filteredCars.map((car) => (
                 <Card key={car.id_vehiculo} className="p-4 hover:shadow-lg">
@@ -1024,9 +1016,20 @@ export default function DashboardContent() {
       {(filter === "todos" || filter === "contactos") &&
         contacts.length > 0 && (
           <div className="mt-8">
-            <h2 className="mb-4 text-xl font-bold text-gray-900 dark:text-white">
-              Contactos
-            </h2>
+            <div className="mb-4 flex items-center gap-6">
+              <h2 className="text-xl font-bold text-gray-900 dark:text-white">
+                Contactos
+              </h2>
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-2 border-gray-300 text-gray-600 hover:bg-gray-50"
+                onClick={() => setSortFilterOpen(true)}
+              >
+                <ArrowUpDown className="size-4" />
+                <span>Filtrar</span>
+              </Button>
+            </div>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
               {contacts.map((contact) => (
                 <Card
