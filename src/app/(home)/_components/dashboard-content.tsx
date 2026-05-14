@@ -64,6 +64,7 @@ import {
   Upload,
   FileSpreadsheet,
   ArrowUpDown,
+  MoreVertical,
 } from "lucide-react";
 import * as XLSX from "xlsx";
 import { formatMoney } from "@/lib/format-number";
@@ -144,6 +145,8 @@ export default function DashboardContent() {
 
   const [contactDetailOpen, setContactDetailOpen] = useState(false);
   const [selectedContactForDetail, setSelectedContactForDetail] = useState<Contact | null>(null);
+  const [carDetailOpen, setCarDetailOpen] = useState(false);
+  const [selectedCarForDetail, setSelectedCarForDetail] = useState<Car | null>(null);
 
   const [sortFilterOpen, setSortFilterOpen] = useState(false);
   const [sortField, setSortField] = useState<string>("");
@@ -165,14 +168,17 @@ export default function DashboardContent() {
       setCars(
         Array.isArray(apiCars) && apiCars.length > 0 ? apiCars : getCars(),
       );
-      setContacts(Array.isArray(apiContacts) ? apiContacts : getContacts());
+      const filteredContacts = (Array.isArray(apiContacts) ? apiContacts : getContacts()).filter(
+        (c: Contact) => c.nombre_completo !== "--- Sin Contacto ---",
+      );
+      setContacts(filteredContacts);
       setNotes(Array.isArray(apiNotes) ? apiNotes : getNotes());
 
       if (Array.isArray(apiCars)) {
         localStorage.setItem("cars", JSON.stringify(apiCars));
       }
       if (Array.isArray(apiContacts)) {
-        localStorage.setItem("contacts", JSON.stringify(apiContacts));
+        localStorage.setItem("contacts", JSON.stringify(filteredContacts));
       }
       if (Array.isArray(apiNotes)) {
         localStorage.setItem("notes", JSON.stringify(apiNotes));
@@ -180,7 +186,7 @@ export default function DashboardContent() {
     } catch (error) {
       console.error("Error loading data from API:", error);
       setCars(getCars());
-      setContacts(getContacts());
+      setContacts(getContacts().filter((c) => c.nombre_completo !== "--- Sin Contacto ---"));
       setNotes(getNotes());
     }
   }, []);
@@ -559,17 +565,18 @@ export default function DashboardContent() {
     loadData();
   };
 
-  const handleReturnCar = () => {
-    if (!selectedCar) return;
+  const handleReturnCar = (car?: Car) => {
+    const target = car || selectedCar;
+    if (!target) return;
     const user = getCurrentUser();
     if (!user) return;
 
-    updateCar(selectedCar.id_vehiculo, { estado: "devuelto", disponible: 2 });
+    updateCar(target.id_vehiculo, { estado: "devuelto", disponible: 2 });
 
     const transacciones = getTransacciones();
     transacciones.push({
       id: generateUUID(),
-      id_vehiculo: selectedCar.id_vehiculo,
+      id_vehiculo: target.id_vehiculo,
       id_usuario: user.id,
       tipo: "devolucion",
       notas: returnNotes,
@@ -886,130 +893,129 @@ export default function DashboardContent() {
             </h2>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
               {filteredCars.map((car) => (
-                <Popover
-                  key={car.id_vehiculo}
-                  open={
-                    carPopoverOpen &&
-                    selectedCar?.id_vehiculo === car.id_vehiculo
-                  }
-                  onOpenChange={(open) => {
-                    setCarPopoverOpen(open);
-                    setSelectedCar(open ? car : null);
-                  }}
-                >
-                  <PopoverTrigger asChild>
-                    <Card className="cursor-pointer p-4 hover:shadow-lg">
-                      <div className="flex items-center justify-between gap-4">
-                        <div className="flex-1">
-                          <h3 className="font-semibold text-gray-900 dark:text-white">
-                            {car.fabricante} {car.modelo}
-                          </h3>
-                          <p className="text-sm text-gray-500">
-                            {getCarYear(car)} • {car.color}
-                          </p>
-                          <p className="text-sm text-gray-500">
-                            {car.kilometros} km •{" "}
-                            {car.tipo_caja === "automatico"
-                              ? "Automático"
-                              : "Manual"}
-                          </p>
-                          <div className="mt-1 flex items-center gap-2">
-                            <span className="font-bold text-green-600">
-                              {formatMoney(car.precio_vidriera)}
-                            </span>
-                            {car.moneda === 0 && (
-                              <span className="text-xs text-blue-600">U$D</span>
+                <Card key={car.id_vehiculo} className="p-4 hover:shadow-lg">
+                  <div className="flex items-start justify-between gap-4">
+                    <div
+                      className="flex-1 min-w-0 cursor-pointer"
+                      onClick={() => {
+                        setSelectedCarForDetail(car);
+                        setCarDetailOpen(true);
+                      }}
+                    >
+                      <h3 className="font-semibold text-gray-900 dark:text-white">
+                        {car.fabricante} {car.modelo}
+                      </h3>
+                      <p className="text-sm text-gray-500">
+                        {getCarYear(car)} • {car.color}
+                      </p>
+                      <p className="text-sm text-gray-500">
+                        {car.kilometros} km •{" "}
+                        {car.tipo_caja === "automatico"
+                          ? "Automático"
+                          : "Manual"}
+                      </p>
+                      <div className="mt-1 flex items-center gap-2">
+                        <span className="font-bold text-green-600">
+                          {formatMoney(car.precio_vidriera)}
+                        </span>
+                        {car.moneda === 0 && (
+                          <span className="text-xs text-blue-600">U$D</span>
+                        )}
+                        {car.moneda === 1 && (
+                          <span className="text-xs text-green-600">AR$</span>
+                        )}
+                        {getCarGastos(car.id_vehiculo) > 0 && (
+                          <span className="text-grey-300 flex items-center gap-1 text-sm">
+                            <Minus className="size-3" />
+                            {formatMoney(
+                              getCarGastos(car.id_vehiculo).toString(),
                             )}
-                            {car.moneda === 1 && (
-                              <span className="text-xs text-green-600">AR$</span>
-                            )}
-                            {getCarGastos(car.id_vehiculo) > 0 && (
-                              <span className="text-grey-300 flex items-center gap-1 text-sm">
-                                <Minus className="size-3" />
-                                {formatMoney(
-                                  getCarGastos(car.id_vehiculo).toString(),
-                                )}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        {car.imagenes && car.imagenes.length > 0 ? (
-                          <div
-                            className="h-16 w-24 shrink-0 overflow-hidden rounded-md border"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSelectedCarForImages(car);
-                              setPreviewImageIndex(0);
-                              setImagePreviewOpen(true);
-                            }}
-                          >
-                            <img
-                              src={car.imagenes[0]}
-                              alt="Preview"
-                              className="h-full w-full object-cover"
-                            />
-                          </div>
-                        ) : (
-                          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-blue-100">
-                            <CarIcon className="size-8 text-blue-600" />
-                          </div>
+                          </span>
                         )}
                       </div>
-                    </Card>
-                  </PopoverTrigger>
-                  <PopoverContent align="start" className="w-56">
-                    <div className="flex flex-col gap-1">
-                      <button
-                        onClick={() => {
-                          setCarPopoverOpen(false);
-                          openCarModal(car);
-                        }}
-                        className="flex items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800"
-                      >
-                        <Edit className="size-4" />
-                        Editar información
-                      </button>
-                      <button
-                        onClick={() => {
-                          setCarPopoverOpen(false);
-                          setSelectedCarForImages(car);
-                          setImageModalOpen(true);
-                        }}
-                        className="flex items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800"
-                      >
-                        <Image className="size-4" />
-                        Administrar imágenes
-                      </button>
-                      <button
-                        onClick={() => {
-                          setCarPopoverOpen(false);
-                          openNoteModal(null, car.id_vehiculo, undefined);
-                        }}
-                        className="flex items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800"
-                      >
-                        <FileText className="size-4" />
-                        Agregar nota
-                      </button>
-                      <button
-                        onClick={() => {
-                          setSelectedCarForSale(selectedCar);
-                          setSellModalOpen(true);
-                        }}
-                        className="flex items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800"
-                      >
-                        <ShoppingCart className="size-4" />
-                        Marcar como vendido
-                      </button>
-                      <button
-                        onClick={handleReturnCar}
-                        className="flex items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800"
-                      >
-                        <RotateCcw className="size-4" />
-                        Devolver al propietario
-                      </button>
                     </div>
-                  </PopoverContent>
-                </Popover>
+                    <div className="flex shrink-0 flex-col items-center gap-2">
+                      {car.imagenes && car.imagenes.length > 0 ? (
+                        <div
+                          className="h-16 w-24 shrink-0 overflow-hidden rounded-md border cursor-pointer"
+                          onClick={() => {
+                            setSelectedCarForImages(car);
+                            setPreviewImageIndex(0);
+                            setImagePreviewOpen(true);
+                          }}
+                        >
+                          <img
+                            src={car.imagenes[0]}
+                            alt="Preview"
+                            className="h-full w-full object-cover"
+                          />
+                        </div>
+                      ) : (
+                        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-blue-100">
+                          <CarIcon className="size-8 text-blue-600" />
+                        </div>
+                      )}
+                      <Popover
+                        open={carPopoverOpen && selectedCar?.id_vehiculo === car.id_vehiculo}
+                        onOpenChange={(open) => {
+                          setCarPopoverOpen(open);
+                          setSelectedCar(open ? car : null);
+                        }}
+                      >
+                        <PopoverTrigger asChild>
+                          <button className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-gray-100 dark:hover:bg-gray-800">
+                            <MoreVertical className="size-4 text-gray-400" />
+                          </button>
+                        </PopoverTrigger>
+                        <PopoverContent align="end" className="w-48">
+                          <div className="flex flex-col gap-1">
+                            <button
+                              onClick={() => openCarModal(car)}
+                              className="flex items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800"
+                            >
+                              <Edit className="size-4" />
+                              Editar información
+                            </button>
+                            <button
+                              onClick={() => {
+                                setSelectedCarForImages(car);
+                                setImageModalOpen(true);
+                              }}
+                              className="flex items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800"
+                            >
+                              <Image className="size-4" />
+                              Administrar imágenes
+                            </button>
+                            <button
+                              onClick={() => openNoteModal(null, car.id_vehiculo, undefined)}
+                              className="flex items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800"
+                            >
+                              <FileText className="size-4" />
+                              Agregar nota
+                            </button>
+                            <button
+                              onClick={() => {
+                                setSelectedCarForSale(car);
+                                setSellModalOpen(true);
+                              }}
+                              className="flex items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800"
+                            >
+                              <ShoppingCart className="size-4" />
+                              Marcar como vendido
+                            </button>
+                            <button
+                              onClick={() => handleReturnCar(car)}
+                              className="flex items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800"
+                            >
+                              <RotateCcw className="size-4" />
+                              Devolver al propietario
+                            </button>
+                          </div>
+                        </PopoverContent>
+                      </Popover>
+                    </div>
+                  </div>
+                </Card>
               ))}
             </div>
           </div>
@@ -1157,8 +1163,19 @@ export default function DashboardContent() {
                   return (
                     <div className="space-y-2 max-h-48 overflow-y-auto">
                       {linkedNotes.map((note) => (
-                        <div key={note.id_nota || note.id} className="rounded-md border bg-gray-50 p-3">
+                        <div
+                          key={note.id_nota || note.id}
+                          className="cursor-pointer rounded-md border bg-gray-50 p-3 hover:bg-gray-100"
+                          onClick={() => openNoteModal(note)}
+                        >
                           <p className="text-sm text-gray-700">{(note.contenido_nota || note.contenido)}</p>
+                          {note.notas_agregadas && note.notas_agregadas.length > 0 && (
+                            <div className="mt-2 space-y-1 border-l-2 border-purple-200 pl-2">
+                              {note.notas_agregadas.map((sub, idx) => (
+                                <p key={idx} className="text-xs text-gray-500">{sub.contenido_nota}</p>
+                              ))}
+                            </div>
+                          )}
                           <p className="mt-1 text-xs text-gray-400">
                             {new Date(note.fecha_creacion).toLocaleString("es-AR", {
                               day: "2-digit", month: "2-digit", year: "numeric",
@@ -1187,6 +1204,103 @@ export default function DashboardContent() {
                 onClick={() => {
                   setContactDetailOpen(false);
                   openNoteModal(null, undefined, selectedContactForDetail.id_contacto || selectedContactForDetail.id);
+                }}
+                className="bg-purple-600 hover:bg-purple-700"
+              >
+                <FileText className="mr-1 size-4" />
+                Agregar Nota
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={carDetailOpen} onOpenChange={setCarDetailOpen}>
+        <DialogContent className="sm:max-w-[550px]">
+          <DialogHeader>
+            <DialogTitle>
+              {selectedCarForDetail?.fabricante} {selectedCarForDetail?.modelo}
+            </DialogTitle>
+          </DialogHeader>
+          {selectedCarForDetail && (
+            <div className="space-y-6 py-4">
+              <div className="rounded-lg border bg-gray-50 p-4">
+                <h3 className="mb-2 text-sm font-semibold text-gray-500 uppercase tracking-wide">Información</h3>
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div>
+                    <p className="text-gray-400">Patente</p>
+                    <p className="font-medium">{selectedCarForDetail.patente}</p>
+                  </div>
+                  <div>
+                    <p className="text-gray-400">Año</p>
+                    <p className="font-medium">{getCarYear(selectedCarForDetail)}</p>
+                  </div>
+                  <div>
+                    <p className="text-gray-400">Color</p>
+                    <p className="font-medium">{selectedCarForDetail.color}</p>
+                  </div>
+                  <div>
+                    <p className="text-gray-400">Kilómetros</p>
+                    <p className="font-medium">{selectedCarForDetail.kilometros} km</p>
+                  </div>
+                  <div>
+                    <p className="text-gray-400">Caja</p>
+                    <p className="font-medium capitalize">{selectedCarForDetail.tipo_caja === "automatico" ? "Automático" : "Manual"}</p>
+                  </div>
+                  <div>
+                    <p className="text-gray-400">Precio</p>
+                    <p className="font-bold text-green-600">{formatMoney(selectedCarForDetail.precio_vidriera)}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h3 className="mb-2 text-sm font-semibold text-gray-500 uppercase tracking-wide">Notas</h3>
+                {(() => {
+                  const vehicleNotes = notes.filter(
+                    (n) => n.id_vehiculo === selectedCarForDetail.id_vehiculo && !n.oculta
+                  );
+                  if (vehicleNotes.length === 0) {
+                    return <p className="text-sm text-gray-400">Sin notas</p>;
+                  }
+                  return (
+                    <div className="max-h-48 space-y-2 overflow-y-auto">
+                      {vehicleNotes.map((note) => (
+                        <div
+                          key={note.id_nota || note.id}
+                          className="cursor-pointer rounded-md border bg-gray-50 p-3 hover:bg-gray-100"
+                          onClick={() => openNoteModal(note)}
+                        >
+                          <p className="text-sm text-gray-700">{note.contenido_nota || note.contenido}</p>
+                          {note.notas_agregadas && note.notas_agregadas.length > 0 && (
+                            <div className="mt-2 space-y-1 border-l-2 border-purple-200 pl-2">
+                              {note.notas_agregadas.map((sub, idx) => (
+                                <p key={idx} className="text-xs text-gray-500">{sub.contenido_nota}</p>
+                              ))}
+                            </div>
+                          )}
+                          <p className="mt-1 text-xs text-gray-400">
+                            {new Date(note.fecha_creacion).toLocaleString("es-AR", {
+                              day: "2-digit", month: "2-digit", year: "numeric",
+                            })}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCarDetailOpen(false)}>
+              Cerrar
+            </Button>
+            {selectedCarForDetail && (
+              <Button
+                onClick={() => {
+                  setCarDetailOpen(false);
+                  openNoteModal(null, selectedCarForDetail.id_vehiculo, undefined);
                 }}
                 className="bg-purple-600 hover:bg-purple-700"
               >
