@@ -10,7 +10,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { X, Upload, Image as ImageIcon } from "lucide-react";
+import { X, Upload, Image as ImageIcon, ChevronUp, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 
 interface ImageModalProps {
   open: boolean;
@@ -30,7 +30,9 @@ export function ImageUploadModal({
   uploading = false,
 }: ImageModalProps) {
   const [images, setImages] = useState<{ url: string; id: string }[]>(imagenes);
-  const [selectedImage, setSelectedImage] = useState<number | null>(null);
+  const [selectedImage, setSelectedImage] = useState<number | null>(
+    imagenes.length > 0 ? 0 : null,
+  );
   const [uploadProgress, setUploadProgress] = useState<number>(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -68,13 +70,24 @@ export function ImageUploadModal({
         url,
         id: data.ids?.[i] || url.split('/').pop(),
       }));
-      setImages((prev) => [...prev, ...newImages]);
+      setImages((prev) => [...newImages, ...prev]);
+      setSelectedImage(0);
       setUploadProgress(0);
     } catch (error) {
       console.error("Upload error:", error);
     } finally {
       uploading = false;
     }
+  };
+
+  const handleMoveImage = (index: number, direction: "up" | "down") => {
+    const newIndex = direction === "up" ? index - 1 : index + 1;
+    if (newIndex < 0 || newIndex >= images.length) return;
+    const reordered = [...images];
+    [reordered[index], reordered[newIndex]] = [reordered[newIndex], reordered[index]];
+    setImages(reordered);
+    if (selectedImage === index) setSelectedImage(newIndex);
+    else if (selectedImage === newIndex) setSelectedImage(index);
   };
 
   const handleRemoveImage = async (index: number) => {
@@ -142,15 +155,54 @@ export function ImageUploadModal({
             </Button>
           </div>
 
+          {selectedImage !== null && images.length > 0 && (
+            <div className="relative overflow-hidden rounded-lg bg-black">
+              <img
+                src={images[selectedImage].url}
+                alt={`Imagen ${selectedImage + 1}`}
+                className="mx-auto h-64 w-full object-contain"
+              />
+              <>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSelectedImage(
+                      (selectedImage - 1 + images.length) % images.length,
+                    )
+                  }
+                  className="absolute left-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80"
+                >
+                  <ChevronLeft className="size-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSelectedImage(
+                      (selectedImage + 1) % images.length,
+                    )
+                  }
+                  className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80"
+                >
+                  <ChevronRight className="size-5" />
+                </button>
+              </>
+              <div className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-2 py-0.5 text-xs text-white">
+                {selectedImage + 1} / {images.length}
+              </div>
+            </div>
+          )}
+
           {images.length > 0 && (
             <div className="grid grid-cols-4 gap-2">
               {images.map((img, index) => (
                 <div
                   key={img.id}
                   className={`relative aspect-square cursor-pointer overflow-hidden rounded-md border-2 ${
-                    index === 0
+                    selectedImage === index
                       ? "border-blue-500 ring-2 ring-blue-200"
-                      : "border-gray-200"
+                      : index === 0
+                        ? "border-amber-400"
+                        : "border-gray-200"
                   }`}
                   onClick={() => setSelectedImage(index)}
                 >
@@ -160,10 +212,36 @@ export function ImageUploadModal({
                     className="h-full w-full object-cover"
                   />
                   {index === 0 && (
-                    <span className="absolute bottom-0 left-0 right-0 bg-blue-500 px-1 py-0.5 text-center text-xs text-white">
+                    <span className="absolute bottom-0 left-0 right-0 bg-amber-500 px-1 py-0.5 text-center text-xs font-semibold text-white">
                       Principal
                     </span>
                   )}
+                  <div className="absolute left-1 top-1 flex gap-1">
+                    {index > 0 && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleMoveImage(index, "up");
+                        }}
+                        className="rounded-full bg-gray-800/60 p-1 text-white hover:bg-gray-800/80"
+                      >
+                        <ChevronUp className="size-3" />
+                      </button>
+                    )}
+                    {index < images.length - 1 && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleMoveImage(index, "down");
+                        }}
+                        className="rounded-full bg-gray-800/60 p-1 text-white hover:bg-gray-800/80"
+                      >
+                        <ChevronDown className="size-3" />
+                      </button>
+                    )}
+                  </div>
                   <button
                     type="button"
                     onClick={(e) => {

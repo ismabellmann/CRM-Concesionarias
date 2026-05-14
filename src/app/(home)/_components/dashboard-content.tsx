@@ -145,6 +145,8 @@ export default function DashboardContent() {
 
   const [contactDetailOpen, setContactDetailOpen] = useState(false);
   const [selectedContactForDetail, setSelectedContactForDetail] = useState<Contact | null>(null);
+  const [contactCarImageIndex, setContactCarImageIndex] = useState(0);
+  const [contactPreviewCar, setContactPreviewCar] = useState<Car | null>(null);
   const [carDetailOpen, setCarDetailOpen] = useState(false);
   const [selectedCarForDetail, setSelectedCarForDetail] = useState<Car | null>(null);
 
@@ -1138,12 +1140,32 @@ export default function DashboardContent() {
                   return (
                     <div className="space-y-2">
                       {linkedCars.map((car) => (
-                        <div key={car.id_vehiculo} className="flex items-center justify-between rounded-md border p-3">
-                          <div>
+                        <div key={car.id_vehiculo} className="flex items-center justify-between rounded-md border p-3 gap-3">
+                          {car.imagenes && car.imagenes.length > 0 ? (
+                            <div
+                              className="h-14 w-20 shrink-0 cursor-pointer overflow-hidden rounded-md border"
+                              onClick={() => {
+                                setSelectedCarForImages(car);
+                                setPreviewImageIndex(0);
+                                setImagePreviewOpen(true);
+                              }}
+                            >
+                              <img
+                                src={car.imagenes[0]}
+                                alt=""
+                                className="h-full w-full object-cover"
+                              />
+                            </div>
+                          ) : (
+                            <div className="flex h-14 w-20 shrink-0 items-center justify-center rounded-md bg-gray-100">
+                              <CarIcon className="size-5 text-gray-400" />
+                            </div>
+                          )}
+                          <div className="flex-1 min-w-0">
                             <p className="font-medium text-sm">{car.fabricante} {car.modelo}</p>
-                            <p className="text-xs text-gray-500">{car.patente} • {car.kilometros} km • {car.anio_fabricacion || car.anio || ""}</p>
+                            <p className="text-xs text-gray-500">{car.patente} • {car.kilometros} km • {getCarYear(car)}</p>
                           </div>
-                          <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${car.activo === "s" ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
+                          <span className={`shrink-0 text-xs font-medium px-2 py-0.5 rounded-full ${car.activo === "s" ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
                             {car.activo === "s" ? "Disponible" : "Vendido"}
                           </span>
                         </div>
@@ -1234,29 +1256,27 @@ export default function DashboardContent() {
                     alt="Vehículo"
                     className="h-64 w-full object-cover"
                   />
-                  {selectedCarForDetail.imagenes.length > 1 && (
                     <>
                       <button
                         onClick={() => setPreviewImageIndex(
                           (prev) => (prev - 1 + selectedCarForDetail.imagenes.length) % selectedCarForDetail.imagenes.length
                         )}
-                        className="absolute left-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white hover:bg-black/60"
+                        className="absolute left-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80"
                       >
-                        <svg className="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
+                        <svg className="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
                       </button>
                       <button
                         onClick={() => setPreviewImageIndex(
                           (prev) => (prev + 1) % selectedCarForDetail.imagenes.length
                         )}
-                        className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white hover:bg-black/60"
+                        className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80"
                       >
-                        <svg className="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
+                        <svg className="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
                       </button>
-                      <span className="absolute bottom-2 right-2 rounded-full bg-black/50 px-2 py-0.5 text-xs text-white">
+                      <span className="absolute bottom-2 right-2 rounded-full bg-black/60 px-2 py-0.5 text-xs text-white">
                         {previewImageIndex + 1}/{selectedCarForDetail.imagenes.length}
                       </span>
                     </>
-                  )}
                 </div>
               )}
               <div className="flex gap-6">
@@ -2227,8 +2247,13 @@ export default function DashboardContent() {
         imagenes={(selectedCarForImages?.imagenes || []).map((url: string, i: number) => ({ url, id: url.split('/').pop() || `img-${i}` }))}
         onSave={(imagenes) => {
           if (selectedCarForImages) {
-            updateCar(selectedCarForImages.id_vehiculo, { imagenes: imagenes.map((img: { url: string }) => img.url) });
-            loadData();
+            const urls = imagenes.map((img: { url: string }) => img.url);
+            updateCar(selectedCarForImages.id_vehiculo, { imagenes: urls });
+            setCars((prev) =>
+              prev.map((c) =>
+                c.id_vehiculo === selectedCarForImages.id_vehiculo ? { ...c, imagenes: urls } : c,
+              ),
+            );
             setPreviewImageIndex(0);
           }
         }}
