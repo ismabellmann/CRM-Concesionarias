@@ -164,6 +164,16 @@ export default function DashboardContent() {
       );
       setContacts(Array.isArray(apiContacts) ? apiContacts : getContacts());
       setNotes(Array.isArray(apiNotes) ? apiNotes : getNotes());
+
+      if (Array.isArray(apiCars)) {
+        localStorage.setItem("cars", JSON.stringify(apiCars));
+      }
+      if (Array.isArray(apiContacts)) {
+        localStorage.setItem("contacts", JSON.stringify(apiContacts));
+      }
+      if (Array.isArray(apiNotes)) {
+        localStorage.setItem("notes", JSON.stringify(apiNotes));
+      }
     } catch (error) {
       console.error("Error loading data from API:", error);
       setCars(getCars());
