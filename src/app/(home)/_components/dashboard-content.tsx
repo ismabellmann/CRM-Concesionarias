@@ -70,6 +70,7 @@ import * as XLSX from "xlsx";
 import { formatMoney } from "@/lib/format-number";
 import { SortFilterModal } from "@/components/Modals/SortFilterModal";
 import { ImageUploadModal, ImagePreviewModal } from "@/components/image-modal";
+import BrochureModal from "@/components/Modals/BrochureModal";
 
 type CategoryFilter = "todos" | "vehiculos" | "contactos" | "notas" | "vendidas";
 
@@ -149,6 +150,9 @@ export default function DashboardContent() {
   const [contactPreviewCar, setContactPreviewCar] = useState<Car | null>(null);
   const [carDetailOpen, setCarDetailOpen] = useState(false);
   const [selectedCarForDetail, setSelectedCarForDetail] = useState<Car | null>(null);
+  const [detailImages, setDetailImages] = useState<string[]>([]);
+  const [brochureModalOpen, setBrochureModalOpen] = useState(false);
+  const [selectedCarForBrochure, setSelectedCarForBrochure] = useState<Car | null>(null);
 
   const [sortFilterOpen, setSortFilterOpen] = useState(false);
   const [sortField, setSortField] = useState<string>("");
@@ -891,9 +895,23 @@ export default function DashboardContent() {
                   <div className="flex items-start justify-between gap-4">
                     <div
                       className="flex-1 min-w-0 cursor-pointer"
-                      onClick={() => {
+                      onClick={async () => {
                         setSelectedCarForDetail(car);
                         setCarDetailOpen(true);
+                        setPreviewImageIndex(0);
+                        try {
+                          const token = localStorage.getItem("authToken");
+                          const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://192.168.0.166:3400/api";
+                          const res = await fetch(`${apiBase}/inv/vehiculo/${car.id_vehiculo}/imagenes`, {
+                            headers: { ...(token && { Authorization: `Bearer ${token}` }) },
+                          });
+                          if (res.ok) {
+                            const data = await res.json();
+                            setDetailImages((data.imagenes || []).map((img: { url: string }) => img.url));
+                          }
+                        } catch (e) {
+                          console.error("Error fetching detail images:", e);
+                        }
                       }}
                     >
                       <h3 className="font-semibold text-gray-900 dark:text-white">
@@ -929,7 +947,7 @@ export default function DashboardContent() {
                       </div>
                     </div>
                     <div className="flex shrink-0 flex-col items-center gap-2">
-                      {car.imagenes && car.imagenes.length > 0 ? (
+                      {car.imagenes ? (
                         <div
                           className="h-16 w-24 shrink-0 overflow-hidden rounded-md border cursor-pointer"
                           onClick={() => {
@@ -939,7 +957,7 @@ export default function DashboardContent() {
                           }}
                         >
                           <img
-                            src={car.imagenes[0]}
+                            src={car.imagenes}
                             alt="Preview"
                             className="h-full w-full object-cover"
                           />
@@ -986,6 +1004,16 @@ export default function DashboardContent() {
                             >
                               <FileText className="size-4" />
                               Agregar nota
+                            </button>
+                            <button
+                              onClick={() => {
+                                setSelectedCarForBrochure(car);
+                                setBrochureModalOpen(true);
+                              }}
+                              className="flex items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800"
+                            >
+                              <FileText className="size-4" />
+                              Generar Folleto
                             </button>
                             <button
                               onClick={() => {
@@ -1141,7 +1169,7 @@ export default function DashboardContent() {
                     <div className="space-y-2">
                       {linkedCars.map((car) => (
                         <div key={car.id_vehiculo} className="flex items-center justify-between rounded-md border p-3 gap-3">
-                          {car.imagenes && car.imagenes.length > 0 ? (
+                          {car.imagenes ? (
                             <div
                               className="h-14 w-20 shrink-0 cursor-pointer overflow-hidden rounded-md border"
                               onClick={() => {
@@ -1151,7 +1179,7 @@ export default function DashboardContent() {
                               }}
                             >
                               <img
-                                src={car.imagenes[0]}
+                                src={car.imagenes}
                                 alt=""
                                 className="h-full w-full object-cover"
                               />
@@ -1240,7 +1268,13 @@ export default function DashboardContent() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={carDetailOpen} onOpenChange={setCarDetailOpen}>
+      <Dialog open={carDetailOpen} onOpenChange={(open) => {
+        setCarDetailOpen(open);
+        if (!open) {
+          setPreviewImageIndex(0);
+          setDetailImages([]);
+        }
+      }}>
         <DialogContent className="sm:max-w-[800px]">
           <DialogHeader>
             <DialogTitle>
@@ -1249,17 +1283,18 @@ export default function DashboardContent() {
           </DialogHeader>
           {selectedCarForDetail && (
             <div className="py-4">
-              {selectedCarForDetail.imagenes && selectedCarForDetail.imagenes.length > 0 && (
+              {detailImages.length > 0 && (
                 <div className="relative mb-4 -mx-6 -mt-2">
                   <img
-                    src={selectedCarForDetail.imagenes[previewImageIndex]}
+                    src={detailImages[previewImageIndex]}
                     alt="Vehículo"
                     className="h-64 w-full object-cover"
                   />
+                  {detailImages.length > 1 && (
                     <>
                       <button
                         onClick={() => setPreviewImageIndex(
-                          (prev) => (prev - 1 + selectedCarForDetail.imagenes.length) % selectedCarForDetail.imagenes.length
+                          (prev) => (prev - 1 + detailImages.length) % detailImages.length
                         )}
                         className="absolute left-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80"
                       >
@@ -1267,16 +1302,17 @@ export default function DashboardContent() {
                       </button>
                       <button
                         onClick={() => setPreviewImageIndex(
-                          (prev) => (prev + 1) % selectedCarForDetail.imagenes.length
+                          (prev) => (prev + 1) % detailImages.length
                         )}
                         className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80"
                       >
                         <svg className="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
                       </button>
                       <span className="absolute bottom-2 right-2 rounded-full bg-black/60 px-2 py-0.5 text-xs text-white">
-                        {previewImageIndex + 1}/{selectedCarForDetail.imagenes.length}
+                        {previewImageIndex + 1}/{detailImages.length}
                       </span>
                     </>
+                  )}
                 </div>
               )}
               <div className="flex gap-6">
@@ -2244,14 +2280,13 @@ export default function DashboardContent() {
           if (!open) setPreviewImageIndex(0);
         }}
         carId={selectedCarForImages?.id_vehiculo || ""}
-        imagenes={(selectedCarForImages?.imagenes || []).map((url: string, i: number) => ({ url, id: url.split('/').pop() || `img-${i}` }))}
-        onSave={(imagenes) => {
+        carImages={selectedCarForImages ? (Array.isArray(selectedCarForImages.imagenes) ? selectedCarForImages.imagenes : selectedCarForImages.imagenes ? [selectedCarForImages.imagenes] : []) : []}
+        onSave={(imagenes, mainImage) => {
           if (selectedCarForImages) {
-            const urls = imagenes.map((img: { url: string }) => img.url);
-            updateCar(selectedCarForImages.id_vehiculo, { imagenes: urls });
+            updateCar(selectedCarForImages.id_vehiculo, { imagenes: mainImage });
             setCars((prev) =>
               prev.map((c) =>
-                c.id_vehiculo === selectedCarForImages.id_vehiculo ? { ...c, imagenes: urls } : c,
+                c.id_vehiculo === selectedCarForImages.id_vehiculo ? { ...c, imagenes: mainImage } : c,
               ),
             );
             setPreviewImageIndex(0);
@@ -2263,7 +2298,7 @@ export default function DashboardContent() {
         <ImagePreviewModal
           open={imagePreviewOpen}
           onOpenChange={setImagePreviewOpen}
-          imagenes={(selectedCarForImages.imagenes || []).map((url: string, i: number) => ({ url, id: url.split('/').pop() || `img-${i}` }))}
+          carId={selectedCarForImages.id_vehiculo}
           currentIndex={previewImageIndex}
           onIndexChange={setPreviewImageIndex}
           carInfo={{
@@ -2277,6 +2312,16 @@ export default function DashboardContent() {
           }}
         />
       )}
+
+      <BrochureModal
+        isOpen={brochureModalOpen}
+        onClose={() => {
+          setBrochureModalOpen(false);
+          setSelectedCarForBrochure(null);
+        }}
+        car={selectedCarForBrochure}
+        notes={notes}
+      />
     </div>
   );
 }

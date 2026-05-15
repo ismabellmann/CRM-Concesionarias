@@ -20,7 +20,7 @@ export interface Car {
   id_contacto?: string;
   estado: CarEstado;
   disponible: 0 | 1 | 2;
-  imagenes: string[];
+  imagenes: string | null;
   fecha_creacion: string;
   fecha_modificacion: string;
   fecha_recibido?: string;
@@ -40,7 +40,7 @@ export interface CarCreate {
   precio_vidriera: string;
   moneda?: 0 | 1;
   fecha_recibido: string;
-  imagenes?: string[];
+  imagenes?: string | null;
 }
 
 export interface CarUpdate extends Partial<CarCreate> {
@@ -112,14 +112,6 @@ export const carsApi = {
       method: "POST",
       body: JSON.stringify(data),
     });
-  },
-
-  uploadImage: async (id: string, imageUrl: string): Promise<Car> => {
-    const response = await fetchApi(`/cars/${id}/image`, {
-      method: "POST",
-      body: JSON.stringify({ image: imageUrl }),
-    });
-    return response.json();
   },
 
   registroVehiculo: async (data: {

@@ -18,7 +18,7 @@ export interface Car {
   estado?: CarEstado;
   activo?: "s" | "n";
   disponible?: 0 | 1 | 2;
-  imagenes: string[];
+  imagenes: string | null;
   fecha_creacion?: string;
   fecha_ingreso?: string;
   fecha_modificacion?: string;
