@@ -47,7 +47,16 @@ const FIELD_OPTIONS: FieldOption[] = [
   {
     key: "precio",
     label: "Precio",
-    getValue: (c) => formatMoney(c.precio_vidriera),
+    getValue: (c) => {
+      const num = parseFloat(String(c.precio_vidriera || "0").replace(/[^\d.-]/g, ""));
+      if (isNaN(num)) return "";
+      const formatted = num.toLocaleString("es-AR", {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0,
+      });
+      const prefix = c.moneda === 0 ? "U$D" : c.moneda === 1 ? "AR$" : "$";
+      return `${prefix} ${formatted}`;
+    },
   },
 ];
 
@@ -209,6 +218,12 @@ export default function BrochureModal({
           const text = note.contenido_nota || note.contenido;
           y = drawText(pdf, `• ${text}`, margin, y, contentW, 9, "normal");
           y += 2;
+          if (note.notas_agregadas?.length) {
+            for (const ap of note.notas_agregadas) {
+              y = drawText(pdf, `  · ${ap.contenido_nota}`, margin, y, contentW, 8, "normal");
+              y += 1;
+            }
+          }
         }
       }
 
@@ -375,12 +390,19 @@ export default function BrochureModal({
                     </h4>
                     <div className="space-y-1">
                       {visibleNotes.map((note) => (
-                        <p
-                          key={note.id_nota || note.id}
-                          className="text-xs text-gray-700"
-                        >
-                          {note.contenido_nota || note.contenido}
-                        </p>
+                        <div key={note.id_nota || note.id}>
+                          <p className="text-xs text-gray-700">
+                            {note.contenido_nota || note.contenido}
+                          </p>
+                          {note.notas_agregadas?.map((ap) => (
+                            <p
+                              key={ap.id_notas}
+                              className="ml-3 text-xs text-gray-500"
+                            >
+                              · {ap.contenido_nota}
+                            </p>
+                          ))}
+                        </div>
                       ))}
                     </div>
                   </div>

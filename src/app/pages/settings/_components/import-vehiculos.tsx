@@ -6,6 +6,7 @@ import { ShowcaseSection } from "@/components/Layouts/showcase-section";
 import { Button } from "@/components/ui/button";
 import { carsApi } from "@/services/api/vehicles";
 import { contactsApi } from "@/services/api/contacts";
+import * as XLSX from "xlsx";
 
 interface VehicleRow {
   patente: string;
@@ -24,6 +25,33 @@ interface VehicleRow {
   cuil_contacto?: string;
 }
 
+function parseTiposPrecios(val: string): number {
+  const lower = val.trim().toLowerCase();
+  if (/^(d[oó]lar|usd|dls?|dollars?)$/.test(lower)) return 0;
+  if (/^(peso|ars|pesos)$/.test(lower)) return 1;
+  const n = parseInt(val);
+  return isNaN(n) ? 0 : n;
+}
+
+function rowToVehicle(row: Record<string, string>): VehicleRow {
+  return {
+    patente: row.patente || "",
+    fabricante: row.fabricante || "",
+    modelo: row.modelo || "",
+    color: row.color || "",
+    tipo_caja: row.tipo_caja === "automatico" ? 0 : 1,
+    precio_info: row.precio_info || "0",
+    precio_vidriera: row.precio_vidriera || "0",
+    precio_cliente: row.precio_cliente || "0",
+    tipo_combustible: row.tipo_combustible || "nafta",
+    tipo_consecion: row.tipo_consecion || "concesionario",
+    kilometros: row.kilometros || "0",
+    anio_fabricacion: parseInt(row.anio_fabricacion) || new Date().getFullYear(),
+    tipos_precios: parseTiposPrecios(row.tipos_precios),
+    cuil_contacto: row.cuil_contacto || "",
+  };
+}
+
 function parseCSV(csvText: string): VehicleRow[] {
   const lines = csvText.trim().split("\n");
   if (lines.length < 2) return [];
@@ -40,25 +68,17 @@ function parseCSV(csvText: string): VehicleRow[] {
       row[header] = values[index];
     });
 
-      rows.push({
-        patente: row.patente || "",
-        fabricante: row.fabricante || "",
-        modelo: row.modelo || "",
-        color: row.color || "",
-        tipo_caja: row.tipo_caja === "automatico" ? 0 : 1,
-        precio_info: row.precio_info || "0",
-        precio_vidriera: row.precio_vidriera || "0",
-        precio_cliente: row.precio_cliente || "0",
-        tipo_combustible: row.tipo_combustible || "nafta",
-        tipo_consecion: row.tipo_consecion || "concesionario",
-        kilometros: row.kilometros || "0",
-        anio_fabricacion: parseInt(row.anio_fabricacion) || new Date().getFullYear(),
-        tipos_precios: parseInt(row.tipos_precios) || 0,
-        cuil_contacto: row.cuil_contacto || "",
-      });
+    rows.push(rowToVehicle(row));
   }
 
   return rows;
+}
+
+function parseXLSX(data: ArrayBuffer): VehicleRow[] {
+  const wb = XLSX.read(data, { type: "array" });
+  const sheet = wb.Sheets[wb.SheetNames[0]];
+  const json = XLSX.utils.sheet_to_json<Record<string, string>>(sheet);
+  return json.map(rowToVehicle);
 }
 
 export function ImportVehiculosForm() {
@@ -77,15 +97,24 @@ export function ImportVehiculosForm() {
     setSuccess("");
 
     try {
-      const text = await file.text();
-      const vehicles = parseCSV(text);
+      const isXLSX = file.name.endsWith(".xlsx");
+      let vehicles: VehicleRow[];
+
+      if (isXLSX) {
+        const buf = await file.arrayBuffer();
+        vehicles = parseXLSX(buf);
+      } else {
+        const text = await file.text();
+        vehicles = parseCSV(text);
+      }
+
       if (vehicles.length === 0) {
-        setError("No se encontraron vehículos en el archivo CSV");
+        setError("No se encontraron vehículos en el archivo");
         return;
       }
       setParsedVehicles(vehicles);
     } catch (err) {
-      setError("Error al leer el archivo CSV");
+      setError("Error al leer el archivo");
       console.error(err);
     }
   };
@@ -136,23 +165,32 @@ export function ImportVehiculosForm() {
     <ShowcaseSection title="Importar Vehículos" className="!p-7">
       <div className="mb-4">
         <p className="mb-2 text-sm text-gray-5 dark:text-gray-4">
-          Descarga la plantilla CSV para importar múltiples vehículos. Cada
+          Descarga la plantilla para importar múltiples vehículos. Cada
           fila representa un vehículo.
         </p>
-        <a
-          href="/plantilla_vehiculos.csv"
-          download
-          className="text-sm text-primary hover:underline"
-        >
-          Descargar plantilla CSV
-        </a>
+        <div className="flex gap-3">
+          <a
+            href="/plantilla_vehiculos.xlsx"
+            download
+            className="text-sm text-primary hover:underline"
+          >
+            Descargar plantilla XLSX
+          </a>
+          <a
+            href="/plantilla_vehiculos.csv"
+            download
+            className="text-sm text-gray-500 hover:underline"
+          >
+            Descargar plantilla CSV
+          </a>
+        </div>
       </div>
 
       <div className="relative mb-5.5 block w-full rounded-xl border border-dashed border-gray-4 bg-gray-2 hover:border-primary dark:border-dark-3 dark:bg-dark-2 dark:hover:border-primary">
         <input
           type="file"
           id="csvFile"
-          accept=".csv"
+          accept=".csv,.xlsx"
           onChange={handleFileChange}
           hidden
         />
@@ -169,7 +207,7 @@ export function ImportVehiculosForm() {
             <span className="text-primary">Click to upload</span> or drag and drop
           </p>
 
-          <p className="mt-1 text-body-xs">CSV (max, 5MB)</p>
+          <p className="mt-1 text-body-xs">CSV o XLSX (max, 5MB)</p>
         </label>
       </div>
 

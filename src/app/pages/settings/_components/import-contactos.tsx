@@ -5,6 +5,7 @@ import { UploadIcon } from "@/assets/icons";
 import { ShowcaseSection } from "@/components/Layouts/showcase-section";
 import { Button } from "@/components/ui/button";
 import { contactsApi } from "@/services/api/contacts";
+import * as XLSX from "xlsx";
 
 interface ContactRow {
   nombre_completo: string;
@@ -14,6 +15,18 @@ interface ContactRow {
   fecha_nac?: string;
   intencion: string;
   tipo_venta?: string;
+}
+
+function rowToContact(row: Record<string, string>): ContactRow {
+  return {
+    nombre_completo: row.nombre_completo || "",
+    email: row.email || "",
+    telefono: row.telefono || "",
+    cuil: row.cuil || "",
+    fecha_nac: row.fecha_nac || "",
+    intencion: row.intencion || "ninguna",
+    tipo_venta: row.tipo_venta || "",
+  };
 }
 
 function parseCSV(csvText: string): ContactRow[] {
@@ -32,18 +45,17 @@ function parseCSV(csvText: string): ContactRow[] {
       row[header] = values[index];
     });
 
-    rows.push({
-      nombre_completo: row.nombre_completo || "",
-      email: row.email || "",
-      telefono: row.telefono || "",
-      cuil: row.cuil || "",
-      fecha_nac: row.fecha_nac || "",
-      intencion: row.intencion || "ninguna",
-      tipo_venta: row.tipo_venta || "",
-    });
+    rows.push(rowToContact(row));
   }
 
   return rows;
+}
+
+function parseXLSX(data: ArrayBuffer): ContactRow[] {
+  const wb = XLSX.read(data, { type: "array" });
+  const sheet = wb.Sheets[wb.SheetNames[0]];
+  const json = XLSX.utils.sheet_to_json<Record<string, string>>(sheet);
+  return json.map(rowToContact);
 }
 
 export function ImportContactosForm() {
@@ -62,15 +74,24 @@ export function ImportContactosForm() {
     setSuccess("");
 
     try {
-      const text = await file.text();
-      const contacts = parseCSV(text);
+      const isXLSX = file.name.endsWith(".xlsx");
+      let contacts: ContactRow[];
+
+      if (isXLSX) {
+        const buf = await file.arrayBuffer();
+        contacts = parseXLSX(buf);
+      } else {
+        const text = await file.text();
+        contacts = parseCSV(text);
+      }
+
       if (contacts.length === 0) {
-        setError("No se encontraron contactos en el archivo CSV");
+        setError("No se encontraron contactos en el archivo");
         return;
       }
       setParsedContacts(contacts);
     } catch (err) {
-      setError("Error al leer el archivo CSV");
+      setError("Error al leer el archivo");
       console.error(err);
     }
   };
@@ -111,23 +132,32 @@ export function ImportContactosForm() {
     <ShowcaseSection title="Importar Contactos" className="!p-7">
       <div className="mb-4">
         <p className="mb-2 text-sm text-gray-5 dark:text-gray-4">
-          Descarga la plantilla CSV para importar múltiples contactos. Cada
+          Descarga la plantilla para importar múltiples contactos. Cada
           fila representa un contacto. La intención por defecto será "Sin intención Específica".
         </p>
-        <a
-          href="/plantilla_contactos.csv"
-          download
-          className="text-sm text-primary hover:underline"
-        >
-          Descargar plantilla CSV
-        </a>
+        <div className="flex gap-3">
+          <a
+            href="/plantilla_contactos.xlsx"
+            download
+            className="text-sm text-primary hover:underline"
+          >
+            Descargar plantilla XLSX
+          </a>
+          <a
+            href="/plantilla_contactos.csv"
+            download
+            className="text-sm text-gray-500 hover:underline"
+          >
+            Descargar plantilla CSV
+          </a>
+        </div>
       </div>
 
       <div className="relative mb-5.5 block w-full rounded-xl border border-dashed border-gray-4 bg-gray-2 hover:border-primary dark:border-dark-3 dark:bg-dark-2 dark:hover:border-primary">
         <input
           type="file"
           id="csvFileContactos"
-          accept=".csv"
+          accept=".csv,.xlsx"
           onChange={handleFileChange}
           hidden
         />
@@ -144,7 +174,7 @@ export function ImportContactosForm() {
             <span className="text-primary">Click to upload</span> or drag and drop
           </p>
 
-          <p className="mt-1 text-body-xs">CSV (max, 5MB)</p>
+          <p className="mt-1 text-body-xs">CSV o XLSX (max, 5MB)</p>
         </label>
       </div>
 
