@@ -299,7 +299,7 @@ export function ImagePreviewModal({
                     }`}
                   >
                     <img
-                      src={img}
+                      src={img.url}
                       alt=""
                       className="h-full w-full object-cover"
                     />
