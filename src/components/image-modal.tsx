@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -9,73 +10,29 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { X, Upload, Image as ImageIcon, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://192.168.0.166:3400/api";
+import { X, Upload, Image as ImageIcon } from "lucide-react";
 
 interface ImageModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   carId: string;
-  carImages?: string[];
-  onSave: (images: { url: string; id: string }[], mainImage: string | null) => void;
+  imagenes: { url: string; id: string }[];
+  onSave: (images: { url: string; id: string }[]) => void;
+  uploading?: boolean;
 }
 
 export function ImageUploadModal({
   open,
   onOpenChange,
   carId,
-  carImages,
+  imagenes,
   onSave,
+  uploading = false,
 }: ImageModalProps) {
-  const [images, setImages] = useState<{ url: string; id: string; predeterminada: boolean }[]>([]);
+  const [images, setImages] = useState<{ url: string; id: string }[]>(imagenes);
   const [selectedImage, setSelectedImage] = useState<number | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [deletingAll, setDeletingAll] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number>(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const mapImages = (data: any) =>
-    (data.imagenes || []).map((img: any, i: number) => {
-      if (typeof img === "string") {
-        return { url: img, id: img.split('/').pop() || String(i), predeterminada: i === 0 };
-      }
-      return { url: img.url, id: String(img.id_foto || img.id_imagen), predeterminada: img.predeterminada };
-    });
-
-  const fetchImages = async () => {
-    try {
-      const token = localStorage.getItem("authToken");
-      const response = await fetch(`${API_BASE}/inv/vehiculo/${carId}/imagenes`, {
-        headers: { ...(token && { Authorization: `Bearer ${token}` }) },
-      });
-      if (response.ok) {
-        const data = await response.json();
-        const mapped = mapImages(data);
-        setImages(mapped);
-        setSelectedImage((prev) => (mapped.length > 0 ? (prev ?? 0) : null));
-      }
-    } catch (error) {
-      console.error("Error fetching images:", error);
-    }
-  };
-
-  useEffect(() => {
-    if (open && carId) {
-      setLoading(true);
-      fetchImages().catch(() => {
-        if (carImages && carImages.length > 0) {
-          const mapped = carImages.map((url, i) => ({
-            url,
-            id: url.split('/').pop() || String(i),
-            predeterminada: i === 0,
-          }));
-          setImages(mapped);
-          setSelectedImage(mapped.length > 0 ? 0 : null);
-        }
-      }).finally(() => setLoading(false));
-    }
-  }, [open, carId]);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -91,94 +48,67 @@ export function ImageUploadModal({
     formData.append("id_vehiculo", carId);
 
     try {
-      setUploading(true);
+      uploading = true;
       const token = localStorage.getItem("authToken");
-      const response = await fetch(`${API_BASE}/inv/vehiculo/imagenes`, {
-        method: "POST",
-        body: formData,
-        headers: { ...(token && { Authorization: `Bearer ${token}` }) },
-      });
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL || "http://192.168.0.166:3400/api"}/inv/vehiculo/imagenes`,
+        {
+          method: "POST",
+          body: formData,
+          headers: {
+            ...(token && { Authorization: `Bearer ${token}` }),
+          },
+        },
+      );
 
-      if (!response.ok) {
-        const errText = await response.text().catch(() => "");
-        console.error("Upload failed:", response.status, errText);
-        throw new Error(`Error uploading (${response.status}): ${errText}`);
-      }
+      if (!response.ok) throw new Error("Error uploading");
 
-      const res = await fetch(`${API_BASE}/inv/vehiculo/${carId}/imagenes`, {
-        headers: { ...(token && { Authorization: `Bearer ${token}` }) },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setImages(mapImages(data));
-      }
-      setSelectedImage(0);
-      if (fileInputRef.current) fileInputRef.current.value = '';
+      const data = await response.json();
+      const newImages = data.imagenes.map((url: string, i: number) => ({
+        url,
+        id: data.ids?.[i] || url.split('/').pop(),
+      }));
+      setImages((prev) => [...prev, ...newImages]);
+      setUploadProgress(0);
     } catch (error) {
       console.error("Upload error:", error);
     } finally {
-      setUploading(false);
+      uploading = false;
     }
-  };
-
-  const handleMoveImage = (index: number, direction: "up" | "down") => {
-    const newIndex = direction === "up" ? index - 1 : index + 1;
-    if (newIndex < 0 || newIndex >= images.length) return;
-    const reordered = [...images];
-    [reordered[index], reordered[newIndex]] = [reordered[newIndex], reordered[index]];
-    setImages(reordered);
-    if (selectedImage === index) setSelectedImage(newIndex);
-    else if (selectedImage === newIndex) setSelectedImage(index);
   };
 
   const handleRemoveImage = async (index: number) => {
     const image = images[index];
-    await fetch(`${API_BASE}/inv/vehiculo/${carId}/imagenes/${image.id}`, {
-      method: "DELETE",
-      headers: { Authorization: `Bearer ${localStorage.getItem("authToken")}` },
-    });
-    await fetchImages();
-  };
 
-  const handleDeleteAll = async () => {
-    setDeletingAll(true);
     try {
-      await fetch(`${API_BASE}/inv/vehiculo/${carId}/imagenes`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${localStorage.getItem("authToken")}` },
-      });
-      setImages([]);
-      setSelectedImage(null);
+      const token = localStorage.getItem("authToken");
+      await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL || "http://192.168.0.166:3400/api"}/inv/vehiculo/imagenes/${image.id}?id_vehiculo=${carId}`,
+        {
+          method: "DELETE",
+          headers: {
+            ...(token && { Authorization: `Bearer ${token}` }),
+          },
+        },
+      );
     } catch (error) {
-      console.error("Error deleting all images:", error);
-    } finally {
-      setDeletingAll(false);
+      console.error("Error deleting image:", error);
+    }
+
+    setImages((prev) => prev.filter((_, i) => i !== index));
+    if (selectedImage === index) setSelectedImage(null);
+    if (selectedImage !== null && selectedImage > index) {
+      setSelectedImage(selectedImage - 1);
     }
   };
 
-  const handleSetDefault = (index: number) => {
-    setImages((prev) => prev.map((img, i) => ({ ...img, predeterminada: i === index })));
-  };
-
-  const handleSave = async () => {
-    const defaultImg = images.find((img) => img.predeterminada) || images[0] || null;
-    if (defaultImg) {
-      try {
-        const token = localStorage.getItem("authToken");
-        await fetch(`${API_BASE}/inv/vehiculo/${carId}/imagenes/${defaultImg.id}/default`, {
-          method: "PUT",
-          headers: { ...(token && { Authorization: `Bearer ${token}` }) },
-        });
-      } catch (error) {
-        console.error("Error setting default image:", error);
-      }
-    }
-    const mainImage = defaultImg?.url || null;
-    onSave(images, mainImage);
+  const handleSave = () => {
+    onSave(images);
     onOpenChange(false);
   };
 
   const handleClose = () => {
+    setImages(imagenes);
     setSelectedImage(null);
     onOpenChange(false);
   };
@@ -204,70 +134,23 @@ export function ImageUploadModal({
               type="button"
               variant="outline"
               onClick={() => fileInputRef.current?.click()}
-              disabled={images.length >= 20 || uploading || loading}
+              disabled={images.length >= 20 || uploading}
               className="gap-2"
             >
-              {uploading ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
-              {loading ? "Cargando..." : uploading ? "Subiendo..." : `Subir imágenes (${images.length}/20)`}
+              <Upload className="size-4" />
+              {uploading ? "Subiendo..." : `Subir imágenes (${images.length}/20)`}
             </Button>
           </div>
 
-          {loading && (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="size-8 animate-spin text-gray-400" />
-            </div>
-          )}
-
-          {!loading && selectedImage !== null && images.length > 0 && (
-            <div className="relative overflow-hidden rounded-lg bg-black">
-              <img
-                src={images[selectedImage].url}
-                alt={`Imagen ${selectedImage + 1}`}
-                className="mx-auto h-64 w-full object-contain"
-              />
-              {images.length > 1 && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSelectedImage(
-                        (selectedImage - 1 + images.length) % images.length,
-                      )
-                    }
-                    className="absolute left-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80"
-                  >
-                    <ChevronLeft className="size-5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSelectedImage(
-                        (selectedImage + 1) % images.length,
-                      )
-                    }
-                    className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80"
-                  >
-                    <ChevronRight className="size-5" />
-                  </button>
-                </>
-              )}
-              <div className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-2 py-0.5 text-xs text-white">
-                {selectedImage + 1} / {images.length}
-              </div>
-            </div>
-          )}
-
-          {!loading && images.length > 0 && (
+          {images.length > 0 && (
             <div className="grid grid-cols-4 gap-2">
               {images.map((img, index) => (
                 <div
                   key={img.id}
                   className={`relative aspect-square cursor-pointer overflow-hidden rounded-md border-2 ${
-                    selectedImage === index
+                    index === 0
                       ? "border-blue-500 ring-2 ring-blue-200"
-                      : img.predeterminada
-                        ? "border-amber-400"
-                        : "border-gray-200"
+                      : "border-gray-200"
                   }`}
                   onClick={() => setSelectedImage(index)}
                 >
@@ -276,48 +159,11 @@ export function ImageUploadModal({
                     alt={`Imagen ${index + 1}`}
                     className="h-full w-full object-cover"
                   />
-                  {img.predeterminada ? (
-                    <span className="absolute bottom-0 left-0 right-0 bg-amber-500 px-1 py-0.5 text-center text-xs font-semibold text-white">
+                  {index === 0 && (
+                    <span className="absolute bottom-0 left-0 right-0 bg-blue-500 px-1 py-0.5 text-center text-xs text-white">
                       Principal
                     </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleSetDefault(index);
-                      }}
-                      className="absolute bottom-0 left-0 right-0 bg-blue-500/80 px-1 py-0.5 text-center text-xs font-semibold text-white opacity-0 hover:opacity-100 transition-opacity"
-                    >
-                      Establecer como Principal
-                    </button>
                   )}
-                  <div className="absolute left-1 top-1 flex gap-1">
-                    {index > 0 && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleMoveImage(index, "up");
-                        }}
-                        className="rounded-full bg-gray-800/60 p-1 text-white hover:bg-gray-800/80"
-                      >
-                        <ChevronUp className="size-3" />
-                      </button>
-                    )}
-                    {index < images.length - 1 && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleMoveImage(index, "down");
-                        }}
-                        className="rounded-full bg-gray-800/60 p-1 text-white hover:bg-gray-800/80"
-                      >
-                        <ChevronDown className="size-3" />
-                      </button>
-                    )}
-                  </div>
                   <button
                     type="button"
                     onClick={(e) => {
@@ -333,7 +179,7 @@ export function ImageUploadModal({
             </div>
           )}
 
-          {!loading && images.length === 0 && (
+          {images.length === 0 && (
             <div className="flex flex-col items-center justify-center py-8 text-gray-500">
               <ImageIcon className="mb-2 size-12" />
               <p>No hay imágenes. Sube hasta 20 fotos del vehículo.</p>
@@ -342,16 +188,6 @@ export function ImageUploadModal({
         </div>
 
         <DialogFooter>
-          {images.length > 0 && (
-            <Button
-              variant="destructive"
-              onClick={handleDeleteAll}
-              disabled={deletingAll}
-              className="mr-auto"
-            >
-              {deletingAll ? "Eliminando..." : "Eliminar todas"}
-            </Button>
-          )}
           <Button variant="outline" onClick={handleClose}>
             Cancelar
           </Button>
@@ -365,7 +201,7 @@ export function ImageUploadModal({
 interface ImagePreviewModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  carId: string;
+  imagenes: { url: string; id: string }[];
   carInfo: {
     fabricante: string;
     modelo: string;
@@ -382,106 +218,93 @@ interface ImagePreviewModalProps {
 export function ImagePreviewModal({
   open,
   onOpenChange,
-  carId,
+  imagenes,
   carInfo,
   currentIndex,
   onIndexChange,
 }: ImagePreviewModalProps) {
-  const [imagenes, setImagenes] = useState<string[]>([]);
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    if (open && carId) {
-      setLoading(true);
-      (async () => {
-        try {
-          const token = localStorage.getItem("authToken");
-          const response = await fetch(`${API_BASE}/inv/vehiculo/${carId}/imagenes`, {
-            headers: { ...(token && { Authorization: `Bearer ${token}` }) },
-          });
-          if (response.ok) {
-            const data = await response.json();
-            setImagenes((data.imagenes || []).map((img: { url: string }) => img.url));
-          }
-        } catch (error) {
-          console.error("Error fetching images:", error);
-        } finally {
-          setLoading(false);
-        }
-      })();
-    }
-  }, [open, carId]);
-
-  if (!open || loading || imagenes.length === 0) return null;
+  if (!imagenes || imagenes.length === 0) return null;
 
   const validIndex = currentIndex >= imagenes.length ? 0 : currentIndex;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-hidden p-0 sm:max-w-[90vw]">
-        <div className="relative h-[90vh] bg-black">
-          <img
-            src={imagenes[validIndex]}
-            alt={`Imagen ${validIndex + 1}`}
-            className="h-full w-full object-cover"
-          />
-
-          {imagenes.length > 1 && (
-            <>
-              <button
-                onClick={() =>
-                  onIndexChange(
-                    (validIndex - 1 + imagenes.length) % imagenes.length,
-                  )
-                }
-                className="absolute left-4 top-1/2 -translate-y-1/2 rounded-full bg-white/20 p-3 text-white backdrop-blur-sm hover:bg-white/40"
-              >
-                <svg className="size-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
-              </button>
-              <button
-                onClick={() =>
-                  onIndexChange((validIndex + 1) % imagenes.length)
-                }
-                className="absolute right-4 top-1/2 -translate-y-1/2 rounded-full bg-white/20 p-3 text-white backdrop-blur-sm hover:bg-white/40"
-              >
-                <svg className="size-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
-              </button>
-            </>
-          )}
-
-          <div className="absolute bottom-6 left-6 right-6 rounded-lg bg-gray-100/95 p-4">
-            <div className="flex items-end justify-between">
-              <div>
-                <h3 className="text-xl font-bold text-gray-900">
-                  {carInfo.fabricante} {carInfo.modelo}
-                </h3>
-                <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-600">
-                  <span>{carInfo.anio}</span>
-                  <span>{carInfo.color}</span>
-                  <span>{carInfo.kilometros} km</span>
-                  <span>{carInfo.tipo_caja === "automatico" ? "Automático" : "Manual"}</span>
+      <DialogContent className="max-h-[90vh] overflow-hidden p-0 sm:max-w-[800px]">
+        <div className="flex flex-col md:flex-row">
+          <div className="relative flex-1 bg-black">
+            <img
+              src={imagenes[validIndex].url}
+              alt={`Imagen ${validIndex + 1}`}
+              className="h-full w-full object-contain"
+              style={{ maxHeight: "60vh" }}
+            />
+            {imagenes.length > 1 && (
+              <>
+                <button
+                  onClick={() =>
+                    onIndexChange(
+                      (validIndex - 1 + imagenes.length) % imagenes.length,
+                    )
+                  }
+                  className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-white/80 p-2 hover:bg-white"
+                >
+                  ←
+                </button>
+                <button
+                  onClick={() =>
+                    onIndexChange((validIndex + 1) % imagenes.length)
+                  }
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-white/80 p-2 hover:bg-white"
+                >
+                  →
+                </button>
+                <div className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-white">
+                  {validIndex + 1} / {imagenes.length}
                 </div>
-              </div>
-              <div className="text-right">
-                <p className="text-2xl font-bold text-green-600">$ {carInfo.precio_vidriera}</p>
-              </div>
+              </>
+            )}
+          </div>
+          <div className="w-full border-t p-4 md:w-64 md:border-l md:border-t-0">
+            <h3 className="mb-2 text-lg font-bold">
+              {carInfo.fabricante} {carInfo.modelo}
+            </h3>
+            <div className="space-y-1 text-sm text-gray-600">
+              <p>
+                <strong>Año:</strong> {carInfo.anio}
+              </p>
+              <p>
+                <strong>Color:</strong> {carInfo.color}
+              </p>
+              <p>
+                <strong>Kilómetros:</strong> {carInfo.kilometros}
+              </p>
+              <p>
+                <strong>Caja:</strong>{" "}
+                {carInfo.tipo_caja === "automatico" ? "Automático" : "Manual"}
+              </p>
+              <p className="text-lg font-bold text-green-600">
+                {carInfo.precio_vidriera}
+              </p>
             </div>
             {imagenes.length > 1 && (
-              <div className="mt-3 flex items-center justify-center gap-1">
-                {imagenes.map((_, index) => (
+              <div className="mt-4 grid grid-cols-4 gap-1">
+                {imagenes.map((img, index) => (
                   <button
                     key={index}
                     onClick={() => onIndexChange(index)}
-                    className={`h-1.5 rounded-full transition-all ${
-                      index === validIndex
-                        ? "w-6 bg-white"
-                        : "w-1.5 bg-white/40 hover:bg-white/60"
+                    className={`aspect-square overflow-hidden rounded border ${
+                      index === currentIndex
+                        ? "border-blue-500"
+                        : "border-gray-300"
                     }`}
-                  />
+                  >
+                    <img
+                      src={img.url}
+                      alt=""
+                      className="h-full w-full object-cover"
+                    />
+                  </button>
                 ))}
-                <span className="ml-3 text-xs text-gray-500">
-                  {validIndex + 1} / {imagenes.length}
-                </span>
               </div>
             )}
           </div>

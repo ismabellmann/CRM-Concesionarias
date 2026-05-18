@@ -1,7 +1,10 @@
 /** @type {import("next").NextConfig} */
 const nextConfig = {
+  output: "export",
+  trailingSlash: true,
   images: {
     unoptimized: true,
+    qualities: [75, 100],
     remotePatterns: [
       {
         protocol: "https",
