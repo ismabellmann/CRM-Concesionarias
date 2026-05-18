@@ -20,7 +20,7 @@ export interface Car {
   id_contacto?: string;
   estado: CarEstado;
   disponible: 0 | 1 | 2;
-  imagenes: string | null;
+  imagenes: string | string[];
   fecha_creacion: string;
   fecha_modificacion: string;
   fecha_recibido?: string;

@@ -76,7 +76,7 @@ export function saveCar(
     id_vehiculo: generateUUID(),
     estado: "disponible",
     disponible: 0,
-    imagenes: null,
+    imagenes: [],
     fecha_creacion: now,
     fecha_modificacion: now,
   };

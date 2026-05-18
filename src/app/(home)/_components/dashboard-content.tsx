@@ -977,7 +977,7 @@ export default function DashboardContent() {
                       </div>
                     </div>
                     <div className="flex shrink-0 flex-col items-center gap-2">
-                      {car.imagenes ? (
+                      {car.imagenes && car.imagenes.length > 0 ? (
                         <div
                           className="h-16 w-24 shrink-0 overflow-hidden rounded-md border cursor-pointer"
                           onClick={() => {
@@ -987,7 +987,7 @@ export default function DashboardContent() {
                           }}
                         >
                           <img
-                            src={car.imagenes}
+                            src={car.imagenes[0]}
                             alt="Preview"
                             className="h-full w-full object-cover"
                           />
@@ -1217,7 +1217,7 @@ export default function DashboardContent() {
                     <div className="space-y-2">
                       {linkedCars.map((car) => (
                         <div key={car.id_vehiculo} className="flex items-center justify-between rounded-md border p-3 gap-3">
-                          {car.imagenes ? (
+                          {car.imagenes && car.imagenes.length > 0 ? (
                             <div
                               className="h-14 w-20 shrink-0 cursor-pointer overflow-hidden rounded-md border"
                               onClick={() => {
@@ -1227,7 +1227,7 @@ export default function DashboardContent() {
                               }}
                             >
                               <img
-                                src={car.imagenes}
+                                src={car.imagenes[0]}
                                 alt=""
                                 className="h-full w-full object-cover"
                               />
@@ -2449,13 +2449,18 @@ export default function DashboardContent() {
           if (!open) setPreviewImageIndex(0);
         }}
         carId={selectedCarForImages?.id_vehiculo || ""}
-        carImages={selectedCarForImages ? (Array.isArray(selectedCarForImages.imagenes) ? selectedCarForImages.imagenes : selectedCarForImages.imagenes ? [selectedCarForImages.imagenes] : []) : []}
-        onSave={(imagenes, mainImage) => {
+        imagenes={(() => {
+          const raw = selectedCarForImages?.imagenes;
+          const urls = Array.isArray(raw) ? raw : raw ? [raw] : [];
+          return urls.map((url: string) => ({ url, id: url.split('/').pop() || url }));
+        })()}
+        onSave={(images) => {
           if (selectedCarForImages) {
-            updateCar(selectedCarForImages.id_vehiculo, { imagenes: mainImage });
+            const urls = images.map((i) => i.url);
+            updateCar(selectedCarForImages.id_vehiculo, { imagenes: urls });
             setCars((prev) =>
               prev.map((c) =>
-                c.id_vehiculo === selectedCarForImages.id_vehiculo ? { ...c, imagenes: mainImage } : c,
+                c.id_vehiculo === selectedCarForImages.id_vehiculo ? { ...c, imagenes: urls } : c,
               ),
             );
             setPreviewImageIndex(0);
@@ -2467,7 +2472,11 @@ export default function DashboardContent() {
         <ImagePreviewModal
           open={imagePreviewOpen}
           onOpenChange={setImagePreviewOpen}
-          carId={selectedCarForImages.id_vehiculo}
+          imagenes={(() => {
+            const raw = selectedCarForImages.imagenes;
+            const urls = Array.isArray(raw) ? raw : raw ? [raw] : [];
+            return urls.map((url: string) => ({ url, id: url.split('/').pop() || url }));
+          })()}
           currentIndex={previewImageIndex}
           onIndexChange={setPreviewImageIndex}
           carInfo={{

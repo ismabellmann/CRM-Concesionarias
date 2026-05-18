@@ -350,10 +350,10 @@ export default function BrochureModal({
               }}
             >
               <div className="flex h-full flex-col p-6">
-                {car.imagenes && (
+                {car.imagenes && (Array.isArray(car.imagenes) ? car.imagenes.length > 0 : true) && (
                   <div className="mb-4 overflow-hidden rounded-lg">
                     <img
-                      src={car.imagenes}
+                      src={Array.isArray(car.imagenes) ? car.imagenes[0] : car.imagenes}
                       alt={`${car.fabricante} ${car.modelo}`}
                       className="h-48 w-full object-cover"
                     />

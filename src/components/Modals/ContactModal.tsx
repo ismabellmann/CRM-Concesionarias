@@ -248,7 +248,7 @@ export function ContactModal({
             precio_cliente: carPrecioCliente,
             precio_vidriera: carPrecioVidriera,
             fecha_recibido: carFechaRecibido,
-            imagenes: null,
+            imagenes: [],
             id_contacto: savedContact.id_contacto,
           });
 
