@@ -96,8 +96,11 @@ export const carsApi = {
     return response.json();
   },
 
-  deleteCar: async (id: string): Promise<void> => {
-    await fetchApi(`/cars/${id}`, { method: "DELETE" });
+  eliminarVehiculo: async (id: string): Promise<any> => {
+    const response = await fetchApi(`/inv/eliminarVehiculo?id_vehiculo=${id}`, {
+      method: "PUT",
+    });
+    return response.json();
   },
 
   sellCar: async (data: SaleData): Promise<void> => {
@@ -177,6 +180,11 @@ export const carsApi = {
       method: "POST",
       body: JSON.stringify({ vehiculos }),
     });
+    return response.json();
+  },
+
+  getMovVehiculo: async (id: string): Promise<any[]> => {
+    const response = await fetchApi(`/inv/getMovVehiculo?id_vehiculo=${id}`);
     return response.json();
   },
 };

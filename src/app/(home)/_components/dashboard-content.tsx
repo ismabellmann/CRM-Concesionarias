@@ -12,9 +12,11 @@ import {
   getTransacciones,
   saveCar,
   updateCar,
+  deleteCar,
   saveContact,
   saveNote,
   updateNote,
+  updateSubNote,
   venderCarro,
   devolverCarro,
   updateNoteByVehicle,
@@ -65,6 +67,7 @@ import {
   FileSpreadsheet,
   ArrowUpDown,
   MoreVertical,
+  Trash2,
 } from "lucide-react";
 import * as XLSX from "xlsx";
 import { formatMoney } from "@/lib/format-number";
@@ -153,6 +156,12 @@ export default function DashboardContent() {
   const [detailImages, setDetailImages] = useState<string[]>([]);
   const [brochureModalOpen, setBrochureModalOpen] = useState(false);
   const [selectedCarForBrochure, setSelectedCarForBrochure] = useState<Car | null>(null);
+
+  const [editingSubNote, setEditingSubNote] = useState<{
+    noteId: string;
+    subNoteId: string;
+  } | null>(null);
+  const [subNoteEditContent, setSubNoteEditContent] = useState("");
 
   const [sortFilterOpen, setSortFilterOpen] = useState(false);
   const [sortField, setSortField] = useState<string>("");
@@ -640,6 +649,27 @@ export default function DashboardContent() {
     loadData();
   };
 
+  const handleSaveSubNoteEdit = async () => {
+    if (!editingSubNote || !subNoteEditContent.trim()) return;
+    const user = getCurrentUser();
+    if (!user) return;
+
+    updateSubNote(editingSubNote.noteId, editingSubNote.subNoteId, subNoteEditContent);
+
+    try {
+      await notesApi.updateNotasAgregadas({
+        id_agregados: editingSubNote.subNoteId,
+        contenido_nota: subNoteEditContent,
+      });
+    } catch (error) {
+      console.error("Error updating sub-note via API:", error);
+    }
+
+    setEditingSubNote(null);
+    setSubNoteEditContent("");
+    loadData();
+  };
+
   const transacciones = getTransacciones();
   const now = new Date();
   const currentMonth = now.getMonth();
@@ -703,7 +733,7 @@ export default function DashboardContent() {
           className={cn(
             "rounded-xl border p-4 transition-all hover:shadow-md",
             filter === "todos"
-              ? "border-blue-500 bg-blue-50 ring-2 ring-blue-500"
+              ? "border-blue-500 bg-blue-50 ring-2 ring-blue-500 dark:bg-blue-900/20"
               : "border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-dark",
           )}
         >
@@ -725,7 +755,7 @@ export default function DashboardContent() {
           className={cn(
             "rounded-xl border p-4 transition-all hover:shadow-md",
             filter === "vehiculos"
-              ? "border-blue-500 bg-blue-50 ring-2 ring-blue-500"
+              ? "border-blue-500 bg-blue-50 ring-2 ring-blue-500 dark:bg-blue-900/20"
               : "border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-dark",
           )}
         >
@@ -747,7 +777,7 @@ export default function DashboardContent() {
           className={cn(
             "rounded-xl border p-4 transition-all hover:shadow-md",
             filter === "contactos"
-              ? "border-green-500 bg-green-50 ring-2 ring-green-500"
+              ? "border-green-500 bg-green-50 ring-2 ring-green-500 dark:bg-green-900/20"
               : "border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-dark",
           )}
         >
@@ -769,7 +799,7 @@ export default function DashboardContent() {
           className={cn(
             "rounded-xl border p-4 transition-all hover:shadow-md",
             filter === "notas"
-              ? "border-purple-500 bg-purple-50 ring-2 ring-purple-500"
+              ? "border-purple-500 bg-purple-50 ring-2 ring-purple-500 dark:bg-purple-900/20"
               : "border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-dark",
           )}
         >
@@ -1032,6 +1062,24 @@ export default function DashboardContent() {
                               <RotateCcw className="size-4" />
                               Devolver al propietario
                             </button>
+                            <hr className="my-1 border-gray-200 dark:border-gray-700" />
+                            <button
+                              onClick={async () => {
+                                if (!window.confirm("¿Está seguro de que desea eliminar este vehículo? Esta acción es reversible (soft-delete).")) return;
+                                try {
+                                  await carsApi.eliminarVehiculo(car.id_vehiculo);
+                                } catch (error) {
+                                  console.error("Error deleting vehicle via API:", error);
+                                }
+                                deleteCar(car.id_vehiculo);
+                                setCarPopoverOpen(false);
+                                loadData();
+                              }}
+                              className="flex items-center gap-2 rounded px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
+                            >
+                              <Trash2 className="size-4" />
+                              Eliminar vehículo
+                            </button>
                           </div>
                         </PopoverContent>
                       </Popover>
@@ -1224,9 +1272,45 @@ export default function DashboardContent() {
                           <p className="text-sm text-gray-700">{(note.contenido_nota || note.contenido)}</p>
                           {note.notas_agregadas && note.notas_agregadas.length > 0 && (
                             <div className="mt-2 space-y-1 border-l-2 border-purple-200 pl-2">
-                              {note.notas_agregadas.map((sub, idx) => (
-                                <p key={idx} className="text-xs text-gray-500">{sub.contenido_nota}</p>
-                              ))}
+                              {note.notas_agregadas.map((sub, idx) => {
+                                const isEditing =
+                                  editingSubNote?.noteId === (note.id_nota || note.id) &&
+                                  editingSubNote?.subNoteId === sub.id_agregados;
+                                return (
+                                  <div key={idx} className="flex items-start gap-1">
+                                    {isEditing ? (
+                                      <div className="flex-1 space-y-1">
+                                        <textarea
+                                          value={subNoteEditContent}
+                                          onChange={(e) => setSubNoteEditContent(e.target.value)}
+                                          rows={2}
+                                          className="w-full rounded border border-gray-300 px-2 py-1 text-xs outline-none focus:border-purple-500 dark:border-gray-600 dark:bg-dark-2 dark:text-white"
+                                        />
+                                        <div className="flex gap-1">
+                                          <button onClick={handleSaveSubNoteEdit} className="rounded bg-purple-600 px-1.5 py-0.5 text-xs text-white hover:bg-purple-700">Guardar</button>
+                                          <button onClick={() => setEditingSubNote(null)} className="rounded border border-gray-300 px-1.5 py-0.5 text-xs text-gray-600 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-400">Cancelar</button>
+                                        </div>
+                                      </div>
+                                    ) : (
+                                      <>
+                                        <p className="flex-1 text-xs text-gray-500">{sub.contenido_nota}</p>
+                                        <button
+                                          onClick={() => {
+                                            setEditingSubNote({ noteId: note.id_nota || note.id, subNoteId: sub.id_agregados });
+                                            setSubNoteEditContent(sub.contenido_nota);
+                                          }}
+                                          className="shrink-0 rounded p-0.5 text-gray-400 hover:text-purple-600"
+                                          title="Editar apéndice"
+                                        >
+                                          <svg className="size-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                          </svg>
+                                        </button>
+                                      </>
+                                    )}
+                                  </div>
+                                );
+                              })}
                             </div>
                           )}
                           <p className="mt-1 text-xs text-gray-400">
@@ -1375,9 +1459,45 @@ export default function DashboardContent() {
                           <p className="text-sm text-gray-700">{note.contenido_nota || note.contenido}</p>
                           {note.notas_agregadas && note.notas_agregadas.length > 0 && (
                             <div className="mt-1 space-y-0.5 border-l-2 border-purple-200 pl-2">
-                              {note.notas_agregadas.map((sub, idx) => (
-                                <p key={idx} className="text-xs text-gray-500">{sub.contenido_nota}</p>
-                              ))}
+                              {note.notas_agregadas.map((sub, idx) => {
+                                const isEditing =
+                                  editingSubNote?.noteId === (note.id_nota || note.id) &&
+                                  editingSubNote?.subNoteId === sub.id_agregados;
+                                return (
+                                  <div key={idx} className="flex items-start gap-1">
+                                    {isEditing ? (
+                                      <div className="flex-1 space-y-1">
+                                        <textarea
+                                          value={subNoteEditContent}
+                                          onChange={(e) => setSubNoteEditContent(e.target.value)}
+                                          rows={2}
+                                          className="w-full rounded border border-gray-300 px-2 py-1 text-xs outline-none focus:border-purple-500 dark:border-gray-600 dark:bg-dark-2 dark:text-white"
+                                        />
+                                        <div className="flex gap-1">
+                                          <button onClick={handleSaveSubNoteEdit} className="rounded bg-purple-600 px-1.5 py-0.5 text-xs text-white hover:bg-purple-700">Guardar</button>
+                                          <button onClick={() => setEditingSubNote(null)} className="rounded border border-gray-300 px-1.5 py-0.5 text-xs text-gray-600 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-400">Cancelar</button>
+                                        </div>
+                                      </div>
+                                    ) : (
+                                      <>
+                                        <p className="flex-1 text-xs text-gray-500">{sub.contenido_nota}</p>
+                                        <button
+                                          onClick={() => {
+                                            setEditingSubNote({ noteId: note.id_nota || note.id, subNoteId: sub.id_agregados });
+                                            setSubNoteEditContent(sub.contenido_nota);
+                                          }}
+                                          className="shrink-0 rounded p-0.5 text-gray-400 hover:text-purple-600"
+                                          title="Editar apéndice"
+                                        >
+                                          <svg className="size-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                          </svg>
+                                        </button>
+                                      </>
+                                    )}
+                                  </div>
+                                );
+                              })}
                             </div>
                           )}
                           <p className="mt-0.5 text-xs text-gray-400">
@@ -1515,22 +1635,71 @@ export default function DashboardContent() {
 
                     {note.notas_agregadas && note.notas_agregadas.length > 0 && (
                       <div className="ml-4 mt-3 space-y-2 border-l-2 border-purple-200 pl-3">
-                        {note.notas_agregadas.map((sub, idx) => (
-                          <div key={idx} className="rounded-md bg-purple-50 p-2 dark:bg-purple-900/10">
-                            <p className="text-sm text-gray-600 dark:text-gray-400">
-                              {sub.contenido_nota}
-                            </p>
-                            <p className="mt-1 text-xs text-gray-400">
-                              {new Date(sub.fecha_creacion).toLocaleString("es-AR", {
-                                day: "2-digit",
-                                month: "2-digit",
-                                year: "numeric",
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              })}
-                            </p>
-                          </div>
-                        ))}
+                        {note.notas_agregadas.map((sub, idx) => {
+                          const isEditing =
+                            editingSubNote?.noteId === (note.id_nota || note.id) &&
+                            editingSubNote?.subNoteId === sub.id_agregados;
+                          return (
+                            <div key={idx} className="rounded-md bg-purple-50 p-2 dark:bg-purple-900/10">
+                              {isEditing ? (
+                                <div className="space-y-2">
+                                  <textarea
+                                    value={subNoteEditContent}
+                                    onChange={(e) => setSubNoteEditContent(e.target.value)}
+                                    rows={3}
+                                    className="w-full rounded border border-gray-300 px-2 py-1 text-sm outline-none focus:border-purple-500 dark:border-gray-600 dark:bg-dark-2 dark:text-white"
+                                  />
+                                  <div className="flex gap-2">
+                                    <button
+                                      onClick={handleSaveSubNoteEdit}
+                                      className="rounded bg-purple-600 px-2 py-1 text-xs text-white hover:bg-purple-700"
+                                    >
+                                      Guardar
+                                    </button>
+                                    <button
+                                      onClick={() => setEditingSubNote(null)}
+                                      className="rounded border border-gray-300 px-2 py-1 text-xs text-gray-600 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-400"
+                                    >
+                                      Cancelar
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="flex-1">
+                                    <p className="text-sm text-gray-600 dark:text-gray-400">
+                                      {sub.contenido_nota}
+                                    </p>
+                                    <p className="mt-1 text-xs text-gray-400">
+                                      {new Date(sub.fecha_creacion).toLocaleString("es-AR", {
+                                        day: "2-digit",
+                                        month: "2-digit",
+                                        year: "numeric",
+                                        hour: "2-digit",
+                                        minute: "2-digit",
+                                      })}
+                                    </p>
+                                  </div>
+                                  <button
+                                    onClick={() => {
+                                      setEditingSubNote({
+                                        noteId: note.id_nota || note.id,
+                                        subNoteId: sub.id_agregados,
+                                      });
+                                      setSubNoteEditContent(sub.contenido_nota);
+                                    }}
+                                    className="shrink-0 rounded p-1 text-gray-400 hover:bg-purple-100 hover:text-purple-600"
+                                    title="Editar apéndice"
+                                  >
+                                    <svg className="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                    </svg>
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
 
@@ -2736,7 +2905,10 @@ function NoteForm({
   preselectedCarId?: string;
   onClose: () => void;
 }) {
-  const [contenido_nota, setContenido] = useState("");
+  const [contenidoPrincipal, setContenidoPrincipal] = useState(
+    note ? note.contenido_nota || note.contenido || "" : "",
+  );
+  const [contenidoAdicional, setContenidoAdicional] = useState("");
   const [idContacto, setIdContacto] = useState(
     note?.id_contacto || preselectedContactId || "",
   );
@@ -2761,13 +2933,38 @@ function NoteForm({
     try {
       if (note) {
         const noteId = note.id_nota || note.id;
+        updateNote(noteId, { contenido: contenidoPrincipal });
+
+        if (contenidoAdicional.trim()) {
+          const existingSubs = note.notas_agregadas || [];
+          const updatedSubs = [
+            ...existingSubs,
+            {
+              id_notas: noteId,
+              id_agregados: generateUUID(),
+              id_usuarios: user.id,
+              contenido_nota: contenidoAdicional,
+              fecha_creacion: new Date().toISOString(),
+              fecha_modificacion: null,
+            },
+          ];
+          updateNote(noteId, { notas_agregadas: updatedSubs });
+        }
+
         await notesApi.updateNote({
           id_nota: noteId,
-          contenido_nota,
+          contenido_nota: contenidoAdicional || contenidoPrincipal,
         });
       } else {
         await notesApi.createNote({
-          contenido_nota,
+          contenido_nota: contenidoPrincipal,
+          id_contacto: idContacto || undefined,
+          id_vehiculo: idVehiculo || undefined,
+        });
+
+        saveNote({
+          id_usuario: user.id,
+          contenido: contenidoPrincipal,
           id_contacto: idContacto || undefined,
           id_vehiculo: idVehiculo || undefined,
         });
@@ -2776,11 +2973,11 @@ function NoteForm({
     } catch (error) {
       console.error("Error saving note:", error);
       if (note) {
-        updateNote(note.id, { contenido: contenido_nota });
+        updateNote(note.id, { contenido: contenidoPrincipal });
       } else {
         saveNote({
           id_usuario: user.id,
-          contenido: contenido_nota,
+          contenido: contenidoPrincipal,
           id_contacto: idContacto || undefined,
           id_vehiculo: idVehiculo || undefined,
         });
@@ -2793,27 +2990,33 @@ function NoteForm({
 
   return (
     <form onSubmit={handleSubmit} className="grid gap-4 py-4">
-      {note && (
-        <div className="rounded-md border border-purple-200 bg-purple-50 p-3 dark:border-purple-800 dark:bg-purple-900/20">
-          <Label className="text-xs text-purple-600">Nota original</Label>
-          <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-            {note.contenido_nota || note.contenido}
-          </p>
-        </div>
-      )}
       <div className="grid gap-2">
         <Label htmlFor="contenido">
-          {note ? "Agregar a la nota" : "Contenido"}
+          {note ? "Contenido de la nota" : "Contenido"}
         </Label>
         <Textarea
           id="contenido"
-          value={contenido_nota}
-          onChange={(e) => setContenido(e.target.value)}
+          value={contenidoPrincipal}
+          onChange={(e) => setContenidoPrincipal(e.target.value)}
           required
           rows={5}
-          placeholder={note ? "Escribe contenido adicional..." : "Escribe tu nota aquí..."}
+          placeholder="Escribe tu nota aquí..."
         />
       </div>
+      {note && (
+        <div className="grid gap-2">
+          <Label htmlFor="contenidoAdicional" className="text-gray-500">
+            Agregar apéndice (opcional)
+          </Label>
+          <Textarea
+            id="contenidoAdicional"
+            value={contenidoAdicional}
+            onChange={(e) => setContenidoAdicional(e.target.value)}
+            rows={3}
+            placeholder="Escribe contenido adicional para agregar como apéndice..."
+          />
+        </div>
+      )}
       {!note && (
         <>
           <div className="grid gap-2">
@@ -2855,7 +3058,7 @@ function NoteForm({
           className="bg-purple-600 hover:bg-purple-700"
           disabled={loading}
         >
-          {loading ? "Guardando..." : note ? "Agregar a nota" : "Agregar"}
+          {loading ? "Guardando..." : note ? "Guardar cambios" : "Agregar"}
         </Button>
       </DialogFooter>
     </form>

@@ -92,6 +92,7 @@ export interface Note {
 
 export interface NotaAgregada {
   id_notas: string;
+  id_agregados: string;
   id_usuarios: string;
   contenido_nota: string;
   fecha_creacion: string;
@@ -106,6 +107,11 @@ export interface NoteCreate {
 
 export interface NoteUpdate {
   id_nota: string;
+  contenido_nota: string;
+}
+
+export interface NotaAgregadaUpdate {
+  id_agregados: string;
   contenido_nota: string;
 }
 
@@ -132,6 +138,30 @@ export interface Transaccion {
 }
 
 export type TipoTransaccion = "venta" | "devolucion";
+
+export interface MovVehiculo {
+  id_mov: string;
+  id_vehiculo: string;
+  id_usuario: string;
+  tipo_mov: string;
+  contenido_anterior: string | null;
+  contenido_nuevo: string | null;
+  fecha_creacion: string;
+  usuario_nombre?: string;
+}
+
+export interface MovNota {
+  id_mov: string;
+  id_nota?: string;
+  id_notas?: string;
+  id_agregados?: string;
+  id_usuario: string;
+  tipo_mov: string;
+  contenido_anterior: string | null;
+  contenido_nuevo: string | null;
+  fecha_creacion: string;
+  usuario_nombre?: string;
+}
 
 export interface PostgreSQLSchema {
   vehicles: string;

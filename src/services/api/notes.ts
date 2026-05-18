@@ -1,5 +1,5 @@
 import { fetchApi } from "./base";
-import type { Note, NotaAgregada, NoteCreate, NoteUpdate } from "@/types";
+import type { Note, NotaAgregada, NoteCreate, NoteUpdate, NotaAgregadaUpdate } from "@/types";
 
 export const notesApi = {
   getNotes: async (): Promise<Note[]> => {
@@ -44,6 +44,19 @@ export const notesApi = {
 
   getNotasAgregadas: async (notaId: string): Promise<NotaAgregada[]> => {
     const response = await fetchApi(`/notes/getNotasAgregadas?id_nota=${notaId}`);
+    return response.json();
+  },
+
+  updateNotasAgregadas: async (data: NotaAgregadaUpdate): Promise<any> => {
+    const response = await fetchApi("/notes/updateNotasAgregadas", {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
+    return response.json();
+  },
+
+  getMovNotas: async (id: string): Promise<any[]> => {
+    const response = await fetchApi(`/notes/getMovNotas?id_notas=${id}`);
     return response.json();
   },
 };

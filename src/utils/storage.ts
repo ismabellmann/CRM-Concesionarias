@@ -274,6 +274,34 @@ export function devolverCarro(id_vehiculo: string, notas?: string): Car | null {
   return updateCar(id_vehiculo, { estado: "devuelto", disponible: 2 });
 }
 
+export function updateSubNote(
+  noteId: string,
+  subNoteId: string,
+  contenido: string,
+): Note | null {
+  const notes = getNotes();
+  const noteIndex = notes.findIndex((n) => n.id === noteId || n.id_nota === noteId);
+  if (noteIndex === -1) return null;
+
+  const note = notes[noteIndex];
+  if (!note.notas_agregadas) return null;
+
+  const subIndex = note.notas_agregadas.findIndex(
+    (s) => s.id_agregados === subNoteId,
+  );
+  if (subIndex === -1) return null;
+
+  note.notas_agregadas[subIndex] = {
+    ...note.notas_agregadas[subIndex],
+    contenido_nota: contenido,
+    fecha_modificacion: new Date().toISOString(),
+  };
+  note.fecha_modificacion = new Date().toISOString();
+  notes[noteIndex] = note;
+  localStorage.setItem(STORAGE_KEYS.NOTES, JSON.stringify(notes));
+  return note;
+}
+
 export function updateNoteByVehicle(
   id_vehiculo: string,
   updates: Partial<Note>,

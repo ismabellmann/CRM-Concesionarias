@@ -27,7 +27,15 @@ export async function fetchApi(
         window.location.href = "/login";
       }
     }
-    throw new Error(`API Error: ${response.statusText}`);
+
+    let bodyText = "";
+    try {
+      bodyText = await response.text();
+    } catch {}
+
+    throw new Error(
+      `API Error: ${response.status} ${response.statusText} — ${options.method || "GET"} ${endpoint}${bodyText ? ` — ${bodyText.slice(0, 200)}` : ""}`,
+    );
   }
 
   return response;

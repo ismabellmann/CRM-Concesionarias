@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/dialog";
 import { formatMoney } from "@/lib/format-number";
 import { Logo } from "@/components/logo";
+import { ThemeToggleSwitch } from "./theme-toggle";
 
 export function Header() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -419,6 +420,8 @@ export function Header() {
             )}
           </PopoverContent>
         </Popover>
+
+        <ThemeToggleSwitch />
 
         <Popover open={userOpen} onOpenChange={setUserOpen}>
           <PopoverTrigger asChild>

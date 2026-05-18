@@ -396,7 +396,7 @@ export default function BrochureModal({
                           </p>
                           {note.notas_agregadas?.map((ap) => (
                             <p
-                              key={ap.id_notas}
+                              key={ap.id_agregados}
                               className="ml-3 text-xs text-gray-500"
                             >
                               · {ap.contenido_nota}

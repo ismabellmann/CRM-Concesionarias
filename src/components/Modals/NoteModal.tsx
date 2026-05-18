@@ -7,6 +7,8 @@ import {
   getCars,
   getCurrentUser,
   updateNote,
+  updateSubNote,
+  generateUUID,
 } from "@/utils/storage";
 import { Contact, Car, Note } from "@/types";
 import { notesApi } from "@/services/api/notes";
@@ -26,7 +28,8 @@ export function NoteModal({
   preselectedCarId,
   preselectedContactId,
 }: NoteModalProps) {
-  const [contenido_nota, setContenido] = useState("");
+  const [contenidoPrincipal, setContenidoPrincipal] = useState("");
+  const [contenidoAdicional, setContenidoAdicional] = useState("");
   const [idContacto, setIdContacto] = useState("");
   const [idVehiculo, setIdVehiculo] = useState("");
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -40,13 +43,15 @@ export function NoteModal({
       setCars(allCars);
 
       if (note) {
-        setContenido("");
+        setContenidoPrincipal(note.contenido_nota || note.contenido || "");
+        setContenidoAdicional("");
         setIdContacto(note.id_contacto || "");
         setIdVehiculo(note.id_vehiculo || "");
       } else {
         setIdContacto(preselectedContactId || "");
         setIdVehiculo(preselectedCarId || "");
-        setContenido("");
+        setContenidoPrincipal("");
+        setContenidoAdicional("");
       }
     }
   }, [isOpen, note, preselectedCarId, preselectedContactId]);
@@ -59,30 +64,49 @@ export function NoteModal({
     try {
       if (note) {
         const noteId = note.id_nota || note.id;
+        updateNote(noteId, { contenido: contenidoPrincipal });
+
+        if (contenidoAdicional.trim()) {
+          const existingSubs = note.notas_agregadas || [];
+          const updatedSubs = [
+            ...existingSubs,
+            {
+              id_notas: noteId,
+              id_agregados: generateUUID(),
+              id_usuarios: user.id,
+              contenido_nota: contenidoAdicional,
+              fecha_creacion: new Date().toISOString(),
+              fecha_modificacion: null,
+            },
+          ];
+          updateNote(noteId, { notas_agregadas: updatedSubs });
+        }
+
         await notesApi.updateNote({
           id_nota: noteId,
-          contenido_nota,
+          contenido_nota: contenidoAdicional || contenidoPrincipal,
         });
       } else {
         await notesApi.createNote({
-          contenido_nota,
+          contenido_nota: contenidoPrincipal,
+          id_contacto: idContacto || undefined,
+          id_vehiculo: idVehiculo || undefined,
+        });
+
+        saveNote({
+          id_usuario: user.id,
+          contenido: contenidoPrincipal,
           id_contacto: idContacto || undefined,
           id_vehiculo: idVehiculo || undefined,
         });
       }
-
-      saveNote({
-        id_usuario: user.id,
-        contenido: contenido_nota,
-        id_contacto: idContacto || undefined,
-        id_vehiculo: idVehiculo || undefined,
-      });
     } catch (error) {
       console.error("Error saving note:", error);
     }
 
     onClose();
-    setContenido("");
+    setContenidoPrincipal("");
+    setContenidoAdicional("");
     setIdContacto("");
     setIdVehiculo("");
   };
@@ -91,14 +115,14 @@ export function NoteModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl">
+      <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl dark:bg-gray-dark">
         <div className="mb-6 flex items-center justify-between">
-          <h2 className="text-xl font-bold text-gray-900">
-            {note ? "Agregar a la nota" : "Agregar Nota"}
+          <h2 className="text-xl font-bold text-gray-900 dark:text-white">
+            {note ? "Editar Nota" : "Agregar Nota"}
           </h2>
           <button
             onClick={onClose}
-            className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+            className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-dark-3"
           >
             <svg
               className="size-5"
@@ -117,43 +141,45 @@ export function NoteModal({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {note && (
-            <div className="rounded-md border border-purple-200 bg-purple-50 p-3">
-              <p className="text-xs font-medium text-purple-600">Nota original</p>
-              <p className="mt-1 text-sm text-gray-600">
-                {note.contenido_nota || note.contenido}
-              </p>
-            </div>
-          )}
-
           <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700">
-              {note ? "Contenido adicional" : "Descripción"}
+            <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+              {note ? "Contenido de la nota" : "Descripción"}
             </label>
             <textarea
-              value={contenido_nota}
-              onChange={(e) => setContenido(e.target.value)}
+              value={contenidoPrincipal}
+              onChange={(e) => setContenidoPrincipal(e.target.value)}
               required
               rows={5}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500"
-              placeholder={
-                note
-                  ? "Escribe contenido adicional..."
-                  : "Escribe tu nota aquí..."
-              }
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500 dark:border-gray-600 dark:bg-dark-2 dark:text-white"
+              placeholder="Escribe tu nota aquí..."
             />
           </div>
+
+          {note && (
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-500 dark:text-gray-400">
+                Agregar apéndice (opcional)
+              </label>
+              <textarea
+                value={contenidoAdicional}
+                onChange={(e) => setContenidoAdicional(e.target.value)}
+                rows={3}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-purple-500 dark:border-gray-600 dark:bg-dark-2 dark:text-white"
+                placeholder="Escribe contenido adicional para agregar como apéndice..."
+              />
+            </div>
+          )}
 
           {!note && (
             <>
               <div>
-                <label className="mb-1 block text-sm font-medium text-gray-700">
+                <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
                   Vehículo (opcional)
                 </label>
                 <select
                   value={idVehiculo}
                   onChange={(e) => setIdVehiculo(e.target.value)}
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500"
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500 dark:border-gray-600 dark:bg-dark-2 dark:text-white"
                 >
                   <option value="">Sin vehículo</option>
                   {cars.map((c) => (
@@ -165,13 +191,13 @@ export function NoteModal({
               </div>
 
               <div>
-                <label className="mb-1 block text-sm font-medium text-gray-700">
+                <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
                   Contacto (opcional)
                 </label>
                 <select
                   value={idContacto}
                   onChange={(e) => setIdContacto(e.target.value)}
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500"
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500 dark:border-gray-600 dark:bg-dark-2 dark:text-white"
                 >
                   <option value="">Sin contacto</option>
                   {contacts.map((c) => (
@@ -188,7 +214,7 @@ export function NoteModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-gray-300 px-4 py-2 font-medium text-gray-700 hover:bg-gray-50"
+              className="rounded-lg border border-gray-300 px-4 py-2 font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-dark-3"
             >
               Cancelar
             </button>
@@ -196,7 +222,7 @@ export function NoteModal({
               type="submit"
               className="rounded-lg bg-purple-600 px-4 py-2 font-medium text-white hover:bg-purple-700"
             >
-              {note ? "Agregar a nota" : "Agregar"}
+              {note ? "Guardar cambios" : "Agregar"}
             </button>
           </div>
         </form>
