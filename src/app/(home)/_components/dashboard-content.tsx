@@ -977,7 +977,7 @@ export default function DashboardContent() {
                       </div>
                     </div>
                     <div className="flex shrink-0 flex-col items-center gap-2">
-                      {car.imagenes && car.imagenes.length > 0 ? (
+                      {car.imagenes ? (
                         <div
                           className="h-16 w-24 shrink-0 overflow-hidden rounded-md border cursor-pointer"
                           onClick={() => {
@@ -987,7 +987,7 @@ export default function DashboardContent() {
                           }}
                         >
                           <img
-                            src={car.imagenes[0]}
+                            src={Array.isArray(car.imagenes) ? car.imagenes[0] : car.imagenes}
                             alt="Preview"
                             className="h-full w-full object-cover"
                           />
@@ -1217,7 +1217,7 @@ export default function DashboardContent() {
                     <div className="space-y-2">
                       {linkedCars.map((car) => (
                         <div key={car.id_vehiculo} className="flex items-center justify-between rounded-md border p-3 gap-3">
-                          {car.imagenes && car.imagenes.length > 0 ? (
+                          {car.imagenes ? (
                             <div
                               className="h-14 w-20 shrink-0 cursor-pointer overflow-hidden rounded-md border"
                               onClick={() => {
@@ -1227,7 +1227,7 @@ export default function DashboardContent() {
                               }}
                             >
                               <img
-                                src={car.imagenes[0]}
+                                src={Array.isArray(car.imagenes) ? car.imagenes[0] : car.imagenes}
                                 alt=""
                                 className="h-full w-full object-cover"
                               />
