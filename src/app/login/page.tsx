@@ -58,11 +58,6 @@ export default function LoginPage() {
     }
   };
 
-  const handleDemoLogin = () => {
-    setEmail("admin@concesionaria.com");
-    setPassword("admin123");
-  };
-
   if (!mounted) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-blue-900 via-blue-800 to-blue-900 px-4">
@@ -142,14 +137,6 @@ export default function LoginPage() {
             {loading ? "Iniciando..." : "Iniciar Sesión"}
           </button>
 
-          <button
-            type="button"
-            onClick={handleDemoLogin}
-            disabled={loading}
-            className="w-full rounded-lg border border-gray-300 py-2 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-50"
-          >
-            Usar credenciales de prueba
-          </button>
         </div>
       </div>
     </div>

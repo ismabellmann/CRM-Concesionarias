@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3400/api";
 const BACKEND_ORIGIN = API_URL.replace(/\/api\/?$/, "");
 
+export const dynamic = "force-static";
+
 export async function GET(request: NextRequest) {
   const urlParam = request.nextUrl.searchParams.get("url");
 
