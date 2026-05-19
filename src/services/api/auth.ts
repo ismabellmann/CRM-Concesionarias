@@ -137,7 +137,7 @@ export const authApi = {
     claveActual: string,
     claveNueva: string,
   ): Promise<void> => {
-    await fetchApi("/cambioPass", {
+    await fetchApi("/auth/cambioPass", {
       method: "PUT",
       body: JSON.stringify({ clave_actual: claveActual, clave_nueva: claveNueva }),
     });

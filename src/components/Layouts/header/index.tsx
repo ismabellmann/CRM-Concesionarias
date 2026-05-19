@@ -20,7 +20,17 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Search, History, Settings, Building } from "lucide-react";
+import {
+  Search,
+  History,
+  Settings,
+  Building,
+  Eye,
+  EyeOff,
+  Lock,
+  Check,
+  X,
+} from "lucide-react";
 import type { User } from "@/types";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -48,9 +58,9 @@ export function Header() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const [editName, setEditName] = useState("");
   const [editEmail, setEditEmail] = useState("");
-  const [editPassword, setEditPassword] = useState("");
   const [editDealershipName, setEditDealershipName] = useState("");
   const [editDealershipLogo, setEditDealershipLogo] = useState<string | null>(
     null,
@@ -58,6 +68,13 @@ export function Header() {
   const [editTelefono, setEditTelefono] = useState("");
   const [settingsLoading, setSettingsLoading] = useState(false);
   const [settingsError, setSettingsError] = useState("");
+  const [pwCurrent, setPwCurrent] = useState("");
+  const [pwNew, setPwNew] = useState("");
+  const [pwConfirm, setPwConfirm] = useState("");
+  const [pwShow, setPwShow] = useState(false);
+  const [pwLoading, setPwLoading] = useState(false);
+  const [pwError, setPwError] = useState("");
+  const [pwSuccess, setPwSuccess] = useState(false);
   const [userData, setUserData] = useState<any>(null);
   const router = useRouter();
   const pathname = usePathname();
@@ -89,7 +106,6 @@ export function Header() {
       if (currentUser) {
         setEditName(currentUser.nombre_completo || currentUser.name || "");
         setEditEmail(currentUser.email || "");
-        setEditPassword("");
         setEditDealershipName(
           currentUser.nombre_consecionaria || currentUser.dealershipName || "",
         );
@@ -218,6 +234,37 @@ export function Header() {
       alert("Error al leer el archivo.");
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleChangePassword = async () => {
+    setPwError("");
+    setPwSuccess(false);
+
+    if (!pwCurrent || !pwNew || !pwConfirm) {
+      setPwError("Todos los campos son obligatorios");
+      return;
+    }
+    if (pwNew.length < 6) {
+      setPwError("La nueva contraseña debe tener al menos 6 caracteres");
+      return;
+    }
+    if (pwNew !== pwConfirm) {
+      setPwError("Las contraseñas nuevas no coinciden");
+      return;
+    }
+
+    setPwLoading(true);
+    try {
+      await authApi.changePassword(pwCurrent, pwNew);
+      setPwSuccess(true);
+      setPwCurrent("");
+      setPwNew("");
+      setPwConfirm("");
+    } catch (err: any) {
+      setPwError(err.message || "Error al cambiar la contraseña");
+    } finally {
+      setPwLoading(false);
+    }
   };
 
   const getCarInfo = (id_vehiculo: string) => {
@@ -535,16 +582,16 @@ export function Header() {
               />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="editPassword">
-                Nueva Contraseña (dejar vacío para mantener)
-              </Label>
-              <Input
-                id="editPassword"
-                type="password"
-                value={editPassword}
-                onChange={(e) => setEditPassword(e.target.value)}
-                placeholder="••••••••"
-              />
+              <Label>Contraseña</Label>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setPasswordModalOpen(true)}
+                className="flex items-center gap-2 text-gray-600"
+              >
+                <Lock className="size-4" />
+                Cambiar Contraseña
+              </Button>
             </div>
             <div className="grid gap-2">
               <Label htmlFor="editTelefono">Teléfono</Label>
@@ -581,6 +628,103 @@ export function Header() {
             </Button>
             <Button onClick={handleSaveSettings} disabled={settingsLoading}>
               {settingsLoading ? "Guardando..." : "Guardar"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={passwordModalOpen} onOpenChange={setPasswordModalOpen}>
+        <DialogContent className="sm:max-w-[420px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Lock className="size-5" />
+              Cambiar Contraseña
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-5 py-4">
+            <div className="grid gap-2">
+              <Label htmlFor="pwCurrent">Contraseña Actual</Label>
+              <div className="relative">
+                <Input
+                  id="pwCurrent"
+                  type={pwShow ? "text" : "password"}
+                  value={pwCurrent}
+                  onChange={(e) => { setPwCurrent(e.target.value); setPwSuccess(false); }}
+                  placeholder="Ingrese su contraseña actual"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="pwNew">Nueva Contraseña</Label>
+              <div className="relative">
+                <Input
+                  id="pwNew"
+                  type={pwShow ? "text" : "password"}
+                  value={pwNew}
+                  onChange={(e) => { setPwNew(e.target.value); setPwSuccess(false); }}
+                  placeholder="Mínimo 6 caracteres"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="pwConfirm">Confirmar Nueva Contraseña</Label>
+              <div className="relative">
+                <Input
+                  id="pwConfirm"
+                  type={pwShow ? "text" : "password"}
+                  value={pwConfirm}
+                  onChange={(e) => { setPwConfirm(e.target.value); setPwSuccess(false); }}
+                  placeholder="Repita la nueva contraseña"
+                />
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setPwShow(!pwShow)}
+              className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-gray-700"
+            >
+              {pwShow ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+              {pwShow ? "Ocultar" : "Mostrar"} contraseñas
+            </button>
+
+            {pwError && (
+              <div className="flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+                <X className="size-4 shrink-0" />
+                {pwError}
+              </div>
+            )}
+
+            {pwSuccess && (
+              <div className="flex items-center gap-2 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
+                <Check className="size-4 shrink-0" />
+                Contraseña actualizada exitosamente
+              </div>
+            )}
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setPasswordModalOpen(false);
+                setPwCurrent("");
+                setPwNew("");
+                setPwConfirm("");
+                setPwError("");
+                setPwSuccess(false);
+              }}
+              disabled={pwLoading}
+            >
+              Cancelar
+            </Button>
+            <Button
+              onClick={handleChangePassword}
+              disabled={pwLoading}
+              className="bg-blue-600 hover:bg-blue-700"
+            >
+              {pwLoading ? "Cambiando..." : "Cambiar Contraseña"}
             </Button>
           </div>
         </DialogContent>
