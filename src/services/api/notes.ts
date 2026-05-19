@@ -55,6 +55,14 @@ export const notesApi = {
     return response.json();
   },
 
+  addNotaAgregada: async (data: NoteUpdate): Promise<any> => {
+    const response = await fetchApi("/notes/addNotaAgregada", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+    return response.json();
+  },
+
   getMovNotas: async (id: string): Promise<any[]> => {
     const response = await fetchApi(`/notes/getMovNotas?id_notas=${id}`);
     return response.json();

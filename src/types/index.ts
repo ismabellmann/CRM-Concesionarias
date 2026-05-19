@@ -29,6 +29,20 @@ export type CarEstado = "disponible" | "vendido" | "devuelto";
 
 export type TipoCombustible = "nafta" | "diesel" | "gnc" | "electrico";
 
+export type EstadoContacto = 0 | 1 | 2;
+
+export const ESTADO_CONTACTO_LABELS: Record<EstadoContacto, string> = {
+  0: "Pasivo",
+  1: "En Proceso",
+  2: "Cerrado",
+};
+
+export const ESTADO_CONTACTO_COLORS: Record<EstadoContacto, string> = {
+  0: "bg-gray-100 text-gray-600",
+  1: "bg-amber-100 text-amber-700",
+  2: "bg-green-100 text-green-700",
+};
+
 export interface Contact {
   id: string;
   id_contacto?: string;
@@ -39,6 +53,7 @@ export interface Contact {
   cuil?: string;
   fecha_nacimiento?: string;
   fecha_nac?: string;
+  estado_contacto?: EstadoContacto;
   intencion?: IntencionContacto;
   tipo_venta?: TipoVenta;
   id_vehiculo_interes?: string;

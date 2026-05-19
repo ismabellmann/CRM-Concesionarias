@@ -2,6 +2,7 @@ import { fetchApi } from "./base";
 
 export type IntencionContacto = "ninguna" | "vender" | "comprar" | "buscando";
 export type TipoVenta = "directa" | "consignacion" | "calle" | "potencial";
+export type EstadoContacto = 0 | 1 | 2;
 
 export interface Contact {
   id_contacto?: string;
@@ -13,7 +14,7 @@ export interface Contact {
   cuil?: string;
   fecha_nac?: string;
   fecha_nacimiento?: string;
-  estado_contacto?: string;
+  estado_contacto?: EstadoContacto;
   intencion?: IntencionContacto;
   tipo_venta?: TipoVenta;
   id_vehiculo_interes?: string;
@@ -28,7 +29,7 @@ export interface ContactCreate {
   cuil?: string;
   fecha_nac?: string;
   fecha_nacimiento?: string;
-  estado_contacto?: string;
+  estado_contacto?: EstadoContacto;
   intencion?: IntencionContacto;
   tipo_venta?: TipoVenta;
   id_vehiculo_interes?: string;
@@ -61,6 +62,16 @@ export const contactsApi = {
       body: JSON.stringify({ ...data, id_contacto: id }),
     });
     return response.json();
+  },
+
+  updateEstadoContacto: async (
+    id_contacto: string,
+    estado_contacto: EstadoContacto,
+  ): Promise<void> => {
+    await fetchApi("/ct/updateEstadoContacto", {
+      method: "PUT",
+      body: JSON.stringify({ id_contacto, estado_contacto }),
+    });
   },
 
   deleteContact: async (id: string): Promise<void> => {

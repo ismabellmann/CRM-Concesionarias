@@ -8,6 +8,7 @@ import "jsvectormap/dist/jsvectormap.css";
 import type { PropsWithChildren } from "react";
 import { Providers } from "./providers";
 import { PWAInstaller } from "@/components/pwa-installer";
+import { DevConnectionModal } from "@/components/DevConnectionModal";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: PropsWithChildren) {
       <body>
         <Providers>
           <PWAInstaller />
+          <DevConnectionModal />
           {children}
         </Providers>
       </body>

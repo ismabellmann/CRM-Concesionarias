@@ -1,7 +1,15 @@
 import { fetchApi } from "./base";
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3400/api";
+function getApiBaseUrl(): string {
+  if (typeof window !== "undefined") {
+    const stored = localStorage.getItem("devApiUrl");
+    if (stored) return stored;
+  }
+  if (process.env.NODE_ENV === "development") {
+    return process.env.NEXT_PUBLIC_TESTING_API_URL || "http://localhost:3400/api";
+  }
+  return process.env.NEXT_PUBLIC_API_URL || "http://localhost:3400/api";
+}
 
 export interface LoginCredentials {
   email: string;
@@ -41,7 +49,7 @@ export const authApi = {
   login: async (credentials: LoginCredentials): Promise<AuthResponse> => {
     const token =
       typeof window !== "undefined" ? localStorage.getItem("authToken") : null;
-    const response = await fetch(`${API_BASE_URL}/auth/logUser`, {
+    const response = await fetch(`${getApiBaseUrl()}/auth/logUser`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -71,7 +79,7 @@ export const authApi = {
   register: async (registerData: RegisterData): Promise<AuthResponse> => {
     const token =
       typeof window !== "undefined" ? localStorage.getItem("authToken") : null;
-    const response = await fetch(`${API_BASE_URL}/auth/createUser`, {
+    const response = await fetch(`${getApiBaseUrl()}/auth/createUser`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

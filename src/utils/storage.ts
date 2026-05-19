@@ -149,6 +149,13 @@ export function updateContact(
   return contacts[index];
 }
 
+export function updateContactEstado(
+  id: string,
+  estado_contacto: number | string,
+): Contact | null {
+  return updateContact(id, { estado_contacto: Number(estado_contacto) as any });
+}
+
 export function deleteContact(id: string): boolean {
   const contacts = getContacts();
   const filtered = contacts.filter((c) => c.id !== id);

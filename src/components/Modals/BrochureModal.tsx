@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { Car, Note } from "@/types";
+import { Car, Contact, Note } from "@/types";
 import { formatMoney } from "@/lib/format-number";
 import {
   Dialog,
@@ -65,6 +65,7 @@ interface BrochureModalProps {
   onClose: () => void;
   car: Car | null;
   notes: Note[];
+  contacts: Contact[];
 }
 
 export default function BrochureModal({
@@ -72,12 +73,14 @@ export default function BrochureModal({
   onClose,
   car,
   notes,
+  contacts,
 }: BrochureModalProps) {
   const [selectedFields, setSelectedFields] = useState<Set<string>>(
     new Set(FIELD_OPTIONS.map((f) => f.key)),
   );
   const [selectedNotes, setSelectedNotes] = useState<Set<string>>(new Set());
   const [generating, setGenerating] = useState(false);
+  const [contactFilter, setContactFilter] = useState<string>("");
 
   const vehicleNotes = useMemo(
     () =>
@@ -86,6 +89,33 @@ export default function BrochureModal({
       ),
     [notes, car],
   );
+
+  const relatedContacts = useMemo(() => {
+    const contactIds = new Set(
+      vehicleNotes.map((n) => n.id_contacto).filter(Boolean) as string[],
+    );
+    return contacts.filter((c) =>
+      contactIds.has(c.id_contacto || c.id),
+    );
+  }, [vehicleNotes, contacts]);
+
+  const filteredNotes = useMemo(() => {
+    if (!contactFilter) return vehicleNotes;
+    if (contactFilter === "__none__") {
+      return vehicleNotes.filter((n) => !n.id_contacto);
+    }
+    return vehicleNotes.filter(
+      (n) => (n.id_contacto || "") === contactFilter,
+    );
+  }, [vehicleNotes, contactFilter]);
+
+  const getContactName = (contactId?: string) => {
+    if (!contactId) return null;
+    const contact = contacts.find(
+      (c) => (c.id_contacto || c.id) === contactId,
+    );
+    return contact?.nombre_completo || null;
+  };
 
   if (!car) return null;
 
@@ -193,7 +223,7 @@ export default function BrochureModal({
         pdf.line(margin, y - 2, pageW - margin, y - 2);
       }
 
-      const visibleNotesList = vehicleNotes.filter((n) =>
+      const visibleNotesList = filteredNotes.filter((n) =>
         selectedNotes.has(n.id_nota || n.id),
       );
 
@@ -215,8 +245,10 @@ export default function BrochureModal({
         pdf.setTextColor(60, 60, 60);
         pdf.setFontSize(9);
         for (const note of visibleNotesList) {
+          const contactName = getContactName(note.id_contacto);
+          const prefix = contactName ? `[${contactName}] ` : "";
           const text = note.contenido_nota || note.contenido;
-          y = drawText(pdf, `• ${text}`, margin, y, contentW, 9, "normal");
+          y = drawText(pdf, `• ${prefix}${text}`, margin, y, contentW, 9, "normal");
           y += 2;
           if (note.notas_agregadas?.length) {
             for (const ap of note.notas_agregadas) {
@@ -259,7 +291,7 @@ export default function BrochureModal({
   }
 
   const visibleFields = FIELD_OPTIONS.filter((f) => selectedFields.has(f.key));
-  const visibleNotes = vehicleNotes.filter((n) =>
+  const visibleNotes = filteredNotes.filter((n) =>
     selectedNotes.has(n.id_nota || n.id),
   );
 
@@ -300,14 +332,37 @@ export default function BrochureModal({
             {vehicleNotes.length > 0 && (
               <div>
                 <h4 className="mb-2 text-sm font-semibold text-gray-500 uppercase tracking-wide">
-                  Notas ({vehicleNotes.length})
+                  Notas ({filteredNotes.length})
                 </h4>
                 <p className="mb-2 text-xs text-gray-400">
                   Ninguna seleccionada por defecto
                 </p>
+
+                {relatedContacts.length > 0 && (
+                  <div className="mb-3">
+                    <label className="mb-1 block text-xs font-medium text-gray-400">
+                      Filtrar por contacto
+                    </label>
+                    <select
+                      value={contactFilter}
+                      onChange={(e) => setContactFilter(e.target.value)}
+                      className="w-full rounded border border-gray-300 px-2 py-1.5 text-xs outline-none focus:border-blue-500 dark:border-gray-600 dark:bg-dark-2 dark:text-white"
+                    >
+                      <option value="">Todos los contactos</option>
+                      <option value="__none__">Sin contacto</option>
+                      {relatedContacts.map((c) => (
+                        <option key={c.id_contacto || c.id} value={c.id_contacto || c.id}>
+                          {c.nombre_completo}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
                 <div className="max-h-48 space-y-1 overflow-y-auto">
-                  {vehicleNotes.map((note) => {
+                  {filteredNotes.map((note) => {
                     const noteId = note.id_nota || note.id;
+                    const contactName = getContactName(note.id_contacto);
                     return (
                       <button
                         key={noteId}
@@ -320,12 +375,24 @@ export default function BrochureModal({
                           <Square className="size-4 mt-0.5 shrink-0 text-gray-400" />
                         )}
                         <span className="line-clamp-2">
+                          {contactName && (
+                            <span className="text-xs text-blue-500">[{contactName}] </span>
+                          )}
                           {note.contenido_nota || note.contenido}
                         </span>
                       </button>
                     );
                   })}
                 </div>
+
+                {contactFilter && (
+                  <button
+                    onClick={() => setContactFilter("")}
+                    className="mt-2 text-xs text-blue-500 hover:text-blue-700"
+                  >
+                    Limpiar filtro
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -392,21 +459,27 @@ export default function BrochureModal({
                       Notas
                     </h4>
                     <div className="space-y-1">
-                      {visibleNotes.map((note) => (
-                        <div key={note.id_nota || note.id}>
-                          <p className="text-xs text-gray-700">
-                            {note.contenido_nota || note.contenido}
-                          </p>
-                          {note.notas_agregadas?.map((ap) => (
-                            <p
-                              key={ap.id_agregados}
-                              className="ml-3 text-xs text-gray-500"
-                            >
-                              · {ap.contenido_nota}
+                      {visibleNotes.map((note) => {
+                        const contactName = getContactName(note.id_contacto);
+                        return (
+                          <div key={note.id_nota || note.id}>
+                            <p className="text-xs text-gray-700">
+                              {contactName && (
+                                <span className="text-blue-500">[{contactName}] </span>
+                              )}
+                              {note.contenido_nota || note.contenido}
                             </p>
-                          ))}
-                        </div>
-                      ))}
+                            {note.notas_agregadas?.map((ap) => (
+                              <p
+                                key={ap.id_agregados}
+                                className="ml-3 text-xs text-gray-500"
+                              >
+                                · {ap.contenido_nota}
+                              </p>
+                            ))}
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 )}

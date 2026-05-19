@@ -1,5 +1,13 @@
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3400/api";
+function getApiBaseUrl(): string {
+  if (typeof window !== "undefined") {
+    const stored = localStorage.getItem("devApiUrl");
+    if (stored) return stored;
+  }
+  if (process.env.NODE_ENV === "development") {
+    return process.env.NEXT_PUBLIC_TESTING_API_URL || "http://localhost:3400/api";
+  }
+  return process.env.NEXT_PUBLIC_API_URL || "http://localhost:3400/api";
+}
 
 export async function fetchApi(
   endpoint: string,
@@ -14,7 +22,7 @@ export async function fetchApi(
     ...options.headers,
   };
 
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+  const response = await fetch(`${getApiBaseUrl()}${endpoint}`, {
     ...options,
     headers,
   });

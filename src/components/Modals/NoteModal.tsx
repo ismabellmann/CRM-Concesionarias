@@ -64,9 +64,18 @@ export function NoteModal({
     try {
       if (note) {
         const noteId = note.id_nota || note.id;
+
+        await notesApi.updateNote({
+          id_nota: noteId,
+          contenido_nota: contenidoPrincipal,
+        });
         updateNote(noteId, { contenido: contenidoPrincipal });
 
         if (contenidoAdicional.trim()) {
+          await notesApi.addNotaAgregada({
+            id_nota: noteId,
+            contenido_nota: contenidoAdicional,
+          });
           const existingSubs = note.notas_agregadas || [];
           const updatedSubs = [
             ...existingSubs,
@@ -80,11 +89,6 @@ export function NoteModal({
             },
           ];
           updateNote(noteId, { notas_agregadas: updatedSubs });
-
-          await notesApi.updateNote({
-            id_nota: noteId,
-            contenido_nota: contenidoAdicional,
-          });
         }
       } else {
         await notesApi.createNote({

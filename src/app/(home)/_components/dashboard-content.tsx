@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import {
   getCurrentUser,
@@ -22,6 +22,7 @@ import {
   updateNoteByVehicle,
   generateUUID,
   saveTransaccion,
+  updateContactEstado,
 } from "@/utils/storage";
 import { carsApi, contactsApi, notesApi } from "@/services/api";
 import { carsApi as vehiclesApi } from "@/services/api/vehicles";
@@ -31,7 +32,11 @@ import {
   Note,
   TipoCombustible,
   IntencionContacto,
+  ESTADO_CONTACTO_LABELS,
+  ESTADO_CONTACTO_COLORS,
+  EstadoContacto,
 } from "@/types";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -1131,9 +1136,18 @@ export default function DashboardContent() {
                       </span>
                     </div>
                     <div className="flex-1">
-                      <p className="font-medium text-gray-900 dark:text-white">
-                        {contact.nombre_completo}
-                      </p>
+                      <div className="flex items-center gap-2">
+                        <p className="font-medium text-gray-900 dark:text-white">
+                          {contact.nombre_completo}
+                        </p>
+                        {contact.estado_contacto !== undefined && ESTADO_CONTACTO_LABELS[contact.estado_contacto as EstadoContacto] && (
+                          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium leading-tight ${
+                            ESTADO_CONTACTO_COLORS[contact.estado_contacto as EstadoContacto]
+                          }`}>
+                            {ESTADO_CONTACTO_LABELS[contact.estado_contacto as EstadoContacto]}
+                          </span>
+                        )}
+                      </div>
                       <p className="text-sm text-gray-500">{contact.email}</p>
                       <p className="text-sm text-gray-500">
                         {contact.telefono}
@@ -1206,6 +1220,57 @@ export default function DashboardContent() {
                       <p className="font-medium capitalize">{selectedContactForDetail.intencion}</p>
                     </div>
                   )}
+
+                  <div className="col-span-2">
+                    <p className="mb-1 text-gray-400">Estado</p>
+                    <div className="flex gap-2">
+                      {([0, 1, 2] as EstadoContacto[]).map((val) => (
+                        <button
+                          key={val}
+                          onClick={async () => {
+                            const contactId = selectedContactForDetail.id_contacto || selectedContactForDetail.id;
+                            const prevVal = selectedContactForDetail.estado_contacto;
+                            updateContactEstado(contactId, val);
+                            setSelectedContactForDetail({
+                              ...selectedContactForDetail,
+                              estado_contacto: val,
+                            });
+                            setContacts((prev) =>
+                              prev.map((c) =>
+                                (c.id_contacto || c.id) === contactId
+                                  ? { ...c, estado_contacto: val }
+                                  : c,
+                              ),
+                            );
+                            try {
+                              await contactsApi.updateEstadoContacto(contactId, val);
+                            } catch {
+                              toast.error("No se pudo actualizar el estado del contacto");
+                              updateContactEstado(contactId, prevVal !== undefined ? prevVal : "");
+                              setSelectedContactForDetail({
+                                ...selectedContactForDetail,
+                                estado_contacto: prevVal,
+                              });
+                              setContacts((prev) =>
+                                prev.map((c) =>
+                                  (c.id_contacto || c.id) === contactId
+                                    ? { ...c, estado_contacto: prevVal }
+                                    : c,
+                                ),
+                              );
+                            }
+                          }}
+                          className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                            (selectedContactForDetail.estado_contacto ?? -1) === val
+                              ? ESTADO_CONTACTO_COLORS[val]
+                              : "bg-gray-50 text-gray-400 hover:bg-gray-100"
+                          }`}
+                        >
+                          {ESTADO_CONTACTO_LABELS[val]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -2522,6 +2587,7 @@ export default function DashboardContent() {
         }}
         car={selectedCarForBrochure}
         notes={notes}
+        contacts={contacts}
       />
     </div>
   );
@@ -2539,7 +2605,7 @@ function CarForm({
   const [patente, setPatente] = useState(car?.patente || "");
   const [fabricante, setFabricante] = useState(car?.fabricante || "");
   const [modelo, setModelo] = useState(car?.modelo || "");
-  const [anio, setAnio] = useState(car?.anio?.toString() || "");
+  const [anio, setAnio] = useState(car?.anio_fabricacion || car?.anio?.toString() || "");
   const [color, setColor] = useState(car?.color || "");
   const [kilometros, setKilometros] = useState(car?.kilometros || "");
   const [tipoCaja, setTipoCaja] = useState<"manual" | "automatico">(
@@ -2549,6 +2615,11 @@ function CarForm({
     (car as any)?.tipo_consecion || "compra",
   );
   const [idContacto, setIdContacto] = useState(car?.id_contacto || "");
+  const [contactList, setContactList] = useState<Contact[]>([]);
+  const placeholderContact = useMemo(
+    () => contactList.find((c) => c.nombre_completo === "--- Sin Contacto ---"),
+    [contactList],
+  );
   const [tipoCombustible, setTipoCombustible] = useState<TipoCombustible>(
     (car?.tipo_combustible as TipoCombustible) || "nafta",
   );
@@ -2566,6 +2637,19 @@ function CarForm({
       new Date().toISOString().split("T")[0],
   );
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const allContacts = getContacts();
+    setContactList(allContacts);
+    if (!car?.id_contacto) {
+      const placeholder = allContacts.find(
+        (c) => c.nombre_completo === "--- Sin Contacto ---",
+      );
+      if (placeholder) {
+        setIdContacto(placeholder.id_contacto || placeholder.id);
+      }
+    }
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -2603,6 +2687,7 @@ function CarForm({
           precio_info: precioInfo,
           precio_cliente: precioCliente,
           precio_vidriera: precioVidriera,
+          id_contacto: idContacto,
           tipos_precios: moneda,
           tipo_consecion: tipoConcesion,
           anio_fabricacion: anio ? parseInt(anio) : new Date().getFullYear(),
@@ -2671,7 +2756,7 @@ function CarForm({
           <Label htmlFor="anio">Año</Label>
           <Input
             id="anio"
-            type="number"
+            type="text"
             value={anio}
             onChange={(e) => setAnio(e.target.value)}
             required
@@ -2766,7 +2851,23 @@ function CarForm({
           />
         </div>
       </div>
-      <div className="flex justify-end">
+      <div className="flex items-end justify-between gap-4">
+        <div className="flex-1 grid gap-2">
+          <Label htmlFor="titular">Titular (Contacto)</Label>
+          <select
+            id="titular"
+            value={idContacto}
+            onChange={(e) => setIdContacto(e.target.value)}
+            className="rounded border border-gray-300 px-3 py-2 text-sm"
+          >
+            <option value={placeholderContact ? (placeholderContact.id_contacto || placeholderContact.id) : ""}>Sin titular</option>
+            {contactList.map((c) => (
+              <option key={c.id_contacto || c.id} value={c.id_contacto || c.id}>
+                {c.nombre_completo}
+              </option>
+            ))}
+          </select>
+        </div>
         <select
           id="moneda"
           value={moneda}
@@ -2967,9 +3068,18 @@ function NoteForm({
     try {
       if (note) {
         const noteId = note.id_nota || note.id;
+
+        await notesApi.updateNote({
+          id_nota: noteId,
+          contenido_nota: contenidoPrincipal,
+        });
         updateNote(noteId, { contenido: contenidoPrincipal });
 
         if (contenidoAdicional.trim()) {
+          await notesApi.addNotaAgregada({
+            id_nota: noteId,
+            contenido_nota: contenidoAdicional,
+          });
           const existingSubs = note.notas_agregadas || [];
           const updatedSubs = [
             ...existingSubs,
@@ -2983,11 +3093,6 @@ function NoteForm({
             },
           ];
           updateNote(noteId, { notas_agregadas: updatedSubs });
-
-          await notesApi.updateNote({
-            id_nota: noteId,
-            contenido_nota: contenidoAdicional,
-          });
         }
       } else {
         await notesApi.createNote({
