@@ -126,8 +126,8 @@ export default function BrochureModal({
       const imgUrl = Array.isArray(car.imagenes) ? car.imagenes[0] : car.imagenes;
       if (imgUrl) {
         try {
-          const proxyUrl = `/api/proxy-image?url=${encodeURIComponent(imgUrl)}`;
-          const res = await fetch(proxyUrl);
+          const imgSrc = (() => { try { const p = new URL(imgUrl); return p.pathname + p.search; } catch { return imgUrl; } })();
+          const res = await fetch(imgSrc);
           const blob = await res.blob();
           const reader = new FileReader();
           const dataUrl = await new Promise<string>((resolve, reject) => {
@@ -353,7 +353,10 @@ export default function BrochureModal({
                 {car.imagenes && (Array.isArray(car.imagenes) ? car.imagenes.length > 0 : true) && (
                   <div className="mb-4 overflow-hidden rounded-lg">
                     <img
-                      src={Array.isArray(car.imagenes) ? car.imagenes[0] : car.imagenes}
+                      src={(() => {
+                        const url = Array.isArray(car.imagenes) ? car.imagenes[0] : car.imagenes;
+                        try { const p = new URL(url); return p.pathname + p.search; } catch { return url; }
+                      })()}
                       alt={`${car.fabricante} ${car.modelo}`}
                       className="h-48 w-full object-cover"
                     />

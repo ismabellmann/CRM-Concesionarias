@@ -987,7 +987,13 @@ export default function DashboardContent() {
                           }}
                         >
                           <img
-                            src={Array.isArray(car.imagenes) ? car.imagenes[0] : car.imagenes}
+                            src={(() => {
+                              const url = Array.isArray(car.imagenes) ? car.imagenes[0] : car.imagenes;
+                              try {
+                                const parsed = new URL(url);
+                                return parsed.pathname + parsed.search;
+                              } catch { return url; }
+                            })()}
                             alt="Preview"
                             className="h-full w-full object-cover"
                           />
@@ -1227,7 +1233,13 @@ export default function DashboardContent() {
                               }}
                             >
                               <img
-                                src={Array.isArray(car.imagenes) ? car.imagenes[0] : car.imagenes}
+                                src={(() => {
+                                  const url = Array.isArray(car.imagenes) ? car.imagenes[0] : car.imagenes;
+                                  try {
+                                    const parsed = new URL(url);
+                                    return parsed.pathname + parsed.search;
+                                  } catch { return url; }
+                                })()}
                                 alt=""
                                 className="h-full w-full object-cover"
                               />
@@ -2452,7 +2464,12 @@ export default function DashboardContent() {
         imagenes={(() => {
           const raw = selectedCarForImages?.imagenes;
           const urls = Array.isArray(raw) ? raw : raw ? [raw] : [];
-          return urls.map((url: string) => ({ url, id: url.split('/').pop() || url }));
+          return urls.map((url: string) => {
+            try {
+              const parsed = new URL(url);
+              return { url: parsed.pathname + parsed.search, id: url.split('/').pop() || url };
+            } catch { return { url, id: url.split('/').pop() || url }; }
+          });
         })()}
         onSave={(images) => {
           if (selectedCarForImages) {
@@ -2475,7 +2492,12 @@ export default function DashboardContent() {
           imagenes={(() => {
             const raw = selectedCarForImages.imagenes;
             const urls = Array.isArray(raw) ? raw : raw ? [raw] : [];
-            return urls.map((url: string) => ({ url, id: url.split('/').pop() || url }));
+            return urls.map((url: string) => {
+              try {
+                const parsed = new URL(url);
+                return { url: parsed.pathname + parsed.search, id: url.split('/').pop() || url };
+              } catch { return { url, id: url.split('/').pop() || url }; }
+            });
           })()}
           currentIndex={previewImageIndex}
           onIndexChange={setPreviewImageIndex}
