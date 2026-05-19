@@ -134,12 +134,12 @@ export const authApi = {
   },
 
   changePassword: async (
-    currentPassword: string,
-    newPassword: string,
+    claveActual: string,
+    claveNueva: string,
   ): Promise<void> => {
-    await fetchApi("/auth/password", {
+    await fetchApi("/cambioPass", {
       method: "PUT",
-      body: JSON.stringify({ currentPassword, newPassword }),
+      body: JSON.stringify({ clave_actual: claveActual, clave_nueva: claveNueva }),
     });
   },
 
