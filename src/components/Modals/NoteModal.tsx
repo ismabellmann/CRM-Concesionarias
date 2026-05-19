@@ -80,12 +80,12 @@ export function NoteModal({
             },
           ];
           updateNote(noteId, { notas_agregadas: updatedSubs });
-        }
 
-        await notesApi.updateNote({
-          id_nota: noteId,
-          contenido_nota: contenidoAdicional || contenidoPrincipal,
-        });
+          await notesApi.updateNote({
+            id_nota: noteId,
+            contenido_nota: contenidoAdicional,
+          });
+        }
       } else {
         await notesApi.createNote({
           contenido_nota: contenidoPrincipal,

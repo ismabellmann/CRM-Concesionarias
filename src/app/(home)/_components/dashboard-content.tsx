@@ -1807,6 +1807,7 @@ export default function DashboardContent() {
             preselectedContactId={modalState.preselectedContactId}
             preselectedCarId={modalState.preselectedCarId}
             onClose={closeModal}
+            onSaved={loadData}
           />
         </DialogContent>
       </Dialog>
@@ -2930,11 +2931,13 @@ function NoteForm({
   preselectedContactId,
   preselectedCarId,
   onClose,
+  onSaved,
 }: {
   note: Note | null;
   preselectedContactId?: string;
   preselectedCarId?: string;
   onClose: () => void;
+  onSaved?: () => void;
 }) {
   const [contenidoPrincipal, setContenidoPrincipal] = useState(
     note ? note.contenido_nota || note.contenido || "" : "",
@@ -2980,12 +2983,12 @@ function NoteForm({
             },
           ];
           updateNote(noteId, { notas_agregadas: updatedSubs });
-        }
 
-        await notesApi.updateNote({
-          id_nota: noteId,
-          contenido_nota: contenidoAdicional || contenidoPrincipal,
-        });
+          await notesApi.updateNote({
+            id_nota: noteId,
+            contenido_nota: contenidoAdicional,
+          });
+        }
       } else {
         await notesApi.createNote({
           contenido_nota: contenidoPrincipal,
@@ -3000,6 +3003,7 @@ function NoteForm({
           id_vehiculo: idVehiculo || undefined,
         });
       }
+      onSaved?.();
       onClose();
     } catch (error) {
       console.error("Error saving note:", error);
@@ -3013,6 +3017,7 @@ function NoteForm({
           id_vehiculo: idVehiculo || undefined,
         });
       }
+      onSaved?.();
       onClose();
     } finally {
       setLoading(false);
