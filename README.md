@@ -10,7 +10,7 @@ Panel de gestion integral para concesionarias de vehiculos. Permite administrar 
 - **PDF:** jsPDF 4
 - **Iconos:** Lucide React
 - **Notificaciones:** Sonner
-- **Datos:** localStorage como capa offline, PostgreSQL como backend
+- **Datos:** localStorage como capa offline, PostgreSQL como base de datos, utilizando un backend en NodeJs como intermediario
 
 ## Funcionalidades principales
 
