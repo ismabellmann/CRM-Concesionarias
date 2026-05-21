@@ -75,6 +75,7 @@ export function saveCar(
     ...car,
     id_vehiculo: generateUUID(),
     estado: "disponible",
+    activo: "S",
     disponible: 0,
     imagenes: [],
     fecha_creacion: now,
@@ -264,7 +265,7 @@ export function venderCarro(
     notas,
   });
 
-  return updateCar(id_vehiculo, { estado: "vendido", disponible: 1 });
+  return updateCar(id_vehiculo, { estado: "vendido", disponible: 1, activo: "V" });
 }
 
 export function devolverCarro(id_vehiculo: string, notas?: string): Car | null {
@@ -278,7 +279,7 @@ export function devolverCarro(id_vehiculo: string, notas?: string): Car | null {
     notas,
   });
 
-  return updateCar(id_vehiculo, { estado: "devuelto", disponible: 2 });
+  return updateCar(id_vehiculo, { estado: "devuelto", disponible: 2, activo: "D" });
 }
 
 export function updateSubNote(
@@ -336,24 +337,40 @@ export function searchAll(query: string): {
 } {
   const lowerQuery = query.toLowerCase();
 
-  const cars = getAvailableCars().filter(
+  const cars = getCars().filter(
     (c) =>
-      c.patente.toLowerCase().includes(lowerQuery) ||
-      c.fabricante.toLowerCase().includes(lowerQuery) ||
-      c.modelo.toLowerCase().includes(lowerQuery) ||
-      c.color.toLowerCase().includes(lowerQuery),
+      c.patente?.toLowerCase().includes(lowerQuery) ||
+      c.fabricante?.toLowerCase().includes(lowerQuery) ||
+      c.modelo?.toLowerCase().includes(lowerQuery) ||
+      c.color?.toLowerCase().includes(lowerQuery) ||
+      c.tipo_caja?.toLowerCase().includes(lowerQuery) ||
+      c.tipo_combustible?.toLowerCase().includes(lowerQuery) ||
+      String(c.anio ?? "").includes(lowerQuery) ||
+      String(c.anio_fabricacion ?? "").includes(lowerQuery) ||
+      String(c.kilometros ?? "").includes(lowerQuery) ||
+      String(c.precio_info ?? "").includes(lowerQuery) ||
+      String(c.precio_cliente ?? "").includes(lowerQuery) ||
+      String(c.precio_vidriera ?? "").includes(lowerQuery) ||
+      c.estado?.toLowerCase().includes(lowerQuery),
   );
 
   const contacts = getContacts().filter(
     (c) =>
-      c.nombre_completo.toLowerCase().includes(lowerQuery) ||
-      c.email.toLowerCase().includes(lowerQuery) ||
-      c.telefono.includes(query),
+      c.nombre_completo?.toLowerCase().includes(lowerQuery) ||
+      c.email?.toLowerCase().includes(lowerQuery) ||
+      c.telefono?.includes(query) ||
+      c.cuil?.toLowerCase().includes(lowerQuery) ||
+      c.intencion?.toLowerCase().includes(lowerQuery) ||
+      String(c.estado_contacto ?? "").includes(lowerQuery),
   );
 
-  const notes = getVisibleNotes().filter((n) =>
-    n.contenido.toLowerCase().includes(lowerQuery),
-  );
+  const notes = getVisibleNotes().filter((n) => {
+    if (n.contenido?.toLowerCase().includes(lowerQuery)) return true;
+    if (n.notas_agregadas?.some((sub) =>
+      sub.contenido_nota?.toLowerCase().includes(lowerQuery),
+    )) return true;
+    return false;
+  });
 
   return { cars, contacts, notes };
 }

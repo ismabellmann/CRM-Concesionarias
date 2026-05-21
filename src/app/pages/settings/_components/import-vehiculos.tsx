@@ -23,6 +23,7 @@ interface VehicleRow {
   anio_fabricacion: number;
   tipos_precios: number;
   cuil_contacto?: string;
+  nombre_contacto?: string;
 }
 
 function parseTiposPrecios(val: string): number {
@@ -33,22 +34,75 @@ function parseTiposPrecios(val: string): number {
   return isNaN(n) ? 0 : n;
 }
 
-function rowToVehicle(row: Record<string, string>): VehicleRow {
+function normalizeKey(key: string): string {
+  return key
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[\s_-]+/g, "")
+    .replace(/[^a-z0-9]/g, "");
+}
+
+function cleanNumeric(value: string | number): string {
+  const str = String(value ?? "");
+  if (!str) return "0";
+  let cleaned = str.replace(/[^0-9.,]/g, "");
+  cleaned = cleaned.replace(/\./g, "");
+  cleaned = cleaned.replace(/,/g, ".");
+  const num = parseFloat(cleaned);
+  return isNaN(num) || num < 0 ? "0" : String(Math.floor(num));
+}
+
+function mapRowToVehicle(row: Record<string, string>): VehicleRow {
+  const r: Record<string, string> = {};
+  for (const [key, value] of Object.entries(row)) {
+    r[normalizeKey(key)] = String(value ?? "");
+  }
+
   return {
-    patente: row.patente || "",
-    fabricante: row.fabricante || "",
-    modelo: row.modelo || "",
-    color: row.color || "",
-    tipo_caja: row.tipo_caja === "automatico" ? 0 : 1,
-    precio_info: row.precio_info || "0",
-    precio_vidriera: row.precio_vidriera || "0",
-    precio_cliente: row.precio_cliente || "0",
-    tipo_combustible: row.tipo_combustible || "nafta",
-    tipo_consecion: row.tipo_consecion || "concesionario",
-    kilometros: row.kilometros || "0",
-    anio_fabricacion: parseInt(row.anio_fabricacion) || new Date().getFullYear(),
-    tipos_precios: parseTiposPrecios(row.tipos_precios),
-    cuil_contacto: row.cuil_contacto || "",
+    patente: r.dominio || r.patente || "",
+    fabricante: r.marca || r.fabricante || "",
+    modelo: r.modelo || "",
+    color: r.color || "",
+    tipo_caja:
+      (r.transmison || r.transmision || r.tipocaja || "").toLowerCase() ===
+      "automatico"
+        ? 0
+        : 1,
+    precio_info: cleanNumeric(r.precioinfo || r.precio_info || "0"),
+    precio_vidriera: cleanNumeric(
+      r.precioventapublico ||
+      r.ventapublico ||
+      r.preciovidriera ||
+      r.precio_vidriera ||
+      "0",
+    ),
+    precio_cliente: cleanNumeric(
+      r.precioclientevendedor ||
+      r.preciocliente ||
+      r.precio_cliente ||
+      "0",
+    ),
+    tipo_combustible:
+      r.tipocombustible || r.tipo_combustible || "nafta",
+    tipo_consecion:
+      r.tipoconsecion ||
+      r.tipoconsignacion ||
+      r.tipo_consecion ||
+      "concesionario",
+    kilometros: cleanNumeric(r.kilometros || "0"),
+    anio_fabricacion:
+      parseInt(r.año || r.ano || r.anio || r.anio_fabricacion || "") ||
+      new Date().getFullYear(),
+    tipos_precios: parseTiposPrecios(
+      r.tipospreciousdars || r.tiposprecio || r.tipos_precios || "",
+    ),
+    cuil_contacto: r.cuilcontacto || r.cuil || "",
+    nombre_contacto:
+      r.apellidoynombredelcliente ||
+      r.nombrecompleto ||
+      r.nombre ||
+      "",
   };
 }
 
@@ -68,7 +122,7 @@ function parseCSV(csvText: string): VehicleRow[] {
       row[header] = values[index];
     });
 
-    rows.push(rowToVehicle(row));
+    rows.push(mapRowToVehicle(row));
   }
 
   return rows;
@@ -78,7 +132,40 @@ function parseXLSX(data: ArrayBuffer): VehicleRow[] {
   const wb = XLSX.read(data, { type: "array" });
   const sheet = wb.Sheets[wb.SheetNames[0]];
   const json = XLSX.utils.sheet_to_json<Record<string, string>>(sheet);
-  return json.map(rowToVehicle);
+  return json.map(mapRowToVehicle);
+}
+
+async function ensureContacts(
+  vehicles: VehicleRow[],
+): Promise<Map<string, string>> {
+  const existingContacts = await contactsApi.getContacts();
+  const cuilToId = new Map(
+    existingContacts.map((c) => [c.cuil || "", c.id_contacto || c.id]),
+  );
+
+  for (const v of vehicles) {
+    if (!v.cuil_contacto || cuilToId.has(v.cuil_contacto)) continue;
+
+    try {
+      const newContact = await contactsApi.createContact({
+        nombre_completo: v.nombre_contacto || "Sin Nombre",
+        cuil: v.cuil_contacto,
+        email: "",
+        telefono: "",
+      });
+      const newId = newContact.id_contacto || newContact.id;
+      cuilToId.set(v.cuil_contacto, newId);
+    } catch {
+      const fallbackId = crypto.randomUUID?.() || "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+        const r = (Math.random() * 16) | 0;
+        const v = c === "x" ? r : (r & 0x3) | 0x8;
+        return v.toString(16);
+      });
+      cuilToId.set(v.cuil_contacto, fallbackId);
+    }
+  }
+
+  return cuilToId;
 }
 
 export function ImportVehiculosForm() {
@@ -127,28 +214,33 @@ export function ImportVehiculosForm() {
     setSuccess("");
 
     try {
-      const contacts = await contactsApi.getContacts();
-      const contactMap = new Map(contacts.map(c => [c.cuil || "", c.id_contacto || c.id]));
+      const contactMap = await ensureContacts(parsedVehicles);
 
-      const vehiclesWithContact = parsedVehicles.map(v => ({
+      const vehiclesWithContact = parsedVehicles.map((v) => ({
         ...v,
         id_contacto: v.cuil_contacto
           ? contactMap.get(v.cuil_contacto) || null
           : null,
       }));
 
-      const result = await carsApi.registroMultiplesVehiculos(vehiclesWithContact);
+      const result = await carsApi.registroMultiplesVehiculos(
+        vehiclesWithContact,
+      );
       setSuccess(
         `Se importaron ${result.inserted.length} vehículos. ${
           result.errors.length > 0
             ? `${result.errors.length} errores encontrados.`
             : ""
-        }`
+        }`,
       );
       setParsedVehicles([]);
       setFileName("");
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Error al importar vehículos");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Error al importar vehículos",
+      );
     } finally {
       setLoading(false);
     }
@@ -204,10 +296,10 @@ export function ImportVehiculosForm() {
           </div>
 
           <p className="mt-2.5 text-body-sm font-medium">
-            <span className="text-primary">Click to upload</span> or drag and drop
+            <span className="text-primary">Hacé clic para subir</span> o arrastrá y soltá
           </p>
 
-          <p className="mt-1 text-body-xs">CSV o XLSX (max, 5MB)</p>
+          <p className="mt-1 text-body-xs">CSV o XLSX (máx. 5 MB)</p>
         </label>
       </div>
 

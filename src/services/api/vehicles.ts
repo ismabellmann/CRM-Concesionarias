@@ -38,7 +38,6 @@ export interface CarCreate {
   precio_info: string;
   precio_cliente: string;
   precio_vidriera: string;
-  moneda?: 0 | 1;
   fecha_recibido: string;
   imagenes?: string | null;
 }
@@ -51,9 +50,6 @@ export interface CarUpdate extends Partial<CarCreate> {
 export interface SaleData {
   id_vehiculo: string;
   id_contacto: string;
-  tipo_venta: TipoVenta;
-  notas?: string;
-  precio_final?: string;
 }
 
 export interface ReturnData {
@@ -104,8 +100,8 @@ export const carsApi = {
   },
 
   sellCar: async (data: SaleData): Promise<void> => {
-    await fetchApi("/cars/sell", {
-      method: "POST",
+    await fetchApi("/venderVehiculo", {
+      method: "PUT",
       body: JSON.stringify(data),
     });
   },

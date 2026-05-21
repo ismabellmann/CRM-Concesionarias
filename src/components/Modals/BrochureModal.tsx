@@ -54,7 +54,8 @@ const FIELD_OPTIONS: FieldOption[] = [
         minimumFractionDigits: 0,
         maximumFractionDigits: 0,
       });
-      const prefix = c.moneda === 0 ? "U$D" : c.moneda === 1 ? "AR$" : "$";
+      const currency = Number(c.tipos_precios ?? 1);
+      const prefix = currency === 0 ? "U$D" : "AR$";
       return `${prefix} ${formatted}`;
     },
   },

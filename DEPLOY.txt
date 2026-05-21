@@ -1,0 +1,10 @@
+=== DEPLOYMENT PROCEDURE ===
+Project: Demo-Dashboard-Concecionaria
+Target: /var/www/concesionaria/out (nginx)
+
+Steps:
+1. curl -L -O "https://rqappftp.ddns.net:30008/isma/Demo-Dashboard-Concecionaria/releases/download/v01beta/out.zip"
+2. unzip -o out.zip
+3. sudo rm -rf /var/www/concesionaria/out
+4. sudo mv out /var/www/concesionaria/out
+5. sudo systemctl restart nginx

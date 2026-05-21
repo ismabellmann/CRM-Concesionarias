@@ -167,7 +167,7 @@ export function SortFilterModal({
                   className="rounded border-gray-3"
                 />
                 <label htmlFor="showVendidas" className="text-sm font-medium text-gray-700 cursor-pointer">
-                  Mostrar vendidos
+                  Mostrar vendidos y devueltos
                 </label>
               </div>
 

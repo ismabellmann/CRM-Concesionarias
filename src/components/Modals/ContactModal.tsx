@@ -17,6 +17,9 @@ import {
   Car,
   TipoCombustible,
   TIPO_VENTA_OPCIONES,
+  ESTADO_CONTACTO_LABELS,
+  ESTADO_CONTACTO_COLORS,
+  EstadoContacto,
 } from "@/types";
 import { contactsApi } from "@/services/api/contacts";
 
@@ -127,6 +130,7 @@ export function ContactModal({
   );
   const [showCarForm, setShowCarForm] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [estadoContacto, setEstadoContacto] = useState<EstadoContacto>(0);
 
   useEffect(() => {
     if (isOpen) {
@@ -139,6 +143,7 @@ export function ContactModal({
         const birthDate = contact.fecha_nacimiento || contact.fecha_nac || "";
         setFechaNacimiento(birthDate ? formatDateForDisplay(birthDate) : "");
         setIntencion(contact.intencion || "ninguna");
+        setEstadoContacto((contact.estado_contacto ?? 0) as EstadoContacto);
         setTipoVenta(contact.tipo_venta || "directa");
         setVehiculoSeleccionado(null);
       } else {
@@ -154,6 +159,7 @@ export function ContactModal({
     setCuil("");
     setFechaNacimiento("");
     setIntencion("ninguna");
+    setEstadoContacto(0);
     setTipoVenta("directa");
     setVehiculoSeleccionado(null);
     setSearchVehiculo("");
@@ -192,6 +198,7 @@ export function ContactModal({
           cuil: cuil,
           fecha_nac: fechaNacDB,
           intencion,
+          estado_contacto: estadoContacto,
           tipo_venta: intencion === "vender" ? tipoVenta : undefined,
           id_vehiculo_interes:
             intencion === "comprar"
@@ -206,6 +213,7 @@ export function ContactModal({
           cuil: cuil,
           fecha_nac: fechaNacDB,
           intencion,
+          estado_contacto: estadoContacto,
           tipo_venta: intencion === "vender" ? tipoVenta : undefined,
           id_vehiculo_interes:
             intencion === "comprar"
@@ -226,6 +234,7 @@ export function ContactModal({
           cuil: cuil,
           fecha_nacimiento: fechaNacDB,
           intencion,
+          estado_contacto: estadoContacto,
           tipo_venta: intencion === "vender" ? tipoVenta : undefined,
           id_vehiculo_interes:
             intencion === "comprar"
@@ -364,7 +373,7 @@ export function ContactModal({
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="mb-1 block text-sm font-medium text-gray-700">
-                Email
+                Correo electrónico
               </label>
               <input
                 type="email"
@@ -425,6 +434,28 @@ export function ContactModal({
                 className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500"
                 placeholder="dd/mm/aaaa"
               />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-sm font-medium text-gray-700">
+              Estado
+            </label>
+            <div className="flex gap-2">
+              {([0, 1, 2] as EstadoContacto[]).map((val) => (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => setEstadoContacto(val)}
+                  className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                    estadoContacto === val
+                      ? ESTADO_CONTACTO_COLORS[val]
+                      : "bg-gray-50 text-gray-400 hover:bg-gray-100"
+                  }`}
+                >
+                  {ESTADO_CONTACTO_LABELS[val]}
+                </button>
+              ))}
             </div>
           </div>
 

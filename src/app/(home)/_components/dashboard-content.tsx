@@ -228,10 +228,17 @@ export default function DashboardContent() {
     }
   }, [modalState.isOpen, mounted, filter]);
 
-  const availableCars = cars.filter((c) => c.activo === "s");
-  const soldCars = cars.filter((c) => c.activo === "n");
+  const availableCars = cars.filter(
+    (c) => c.activo === "S" || (c as any).activo === "s" || c.estado === "disponible",
+  );
+  const soldCars = cars.filter(
+    (c) => c.activo === "V" || (c as any).activo === "n" || c.estado === "vendido",
+  );
   const returnedCars = cars.filter(
-    (c) => c.estado === "devuelto" || c.activo === "n",
+    (c) => c.activo === "D" || (c as any).activo === "d" || c.estado === "devuelto",
+  );
+  const inactiveCars = cars.filter(
+    (c) => c.activo !== "S" && (c as any).activo !== "s" && !(c.estado === "disponible"),
   );
 
   const filteredCars = availableCars
@@ -274,13 +281,59 @@ export default function DashboardContent() {
     anio_fabricacion: number;
     tipos_precios: number;
     cuil_contacto?: string;
+    nombre_contacto?: string;
+  }
+
+  function normalizeKey(key: string): string {
+    return key
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[\s_-]+/g, "")
+      .replace(/[^a-z0-9]/g, "");
+  }
+
+  function cleanNumeric(value: string | number): string {
+    const str = String(value ?? "");
+    if (!str) return "0";
+    let cleaned = str.replace(/[^0-9.,]/g, "");
+    cleaned = cleaned.replace(/\./g, "");
+    cleaned = cleaned.replace(/,/g, ".");
+    const num = parseFloat(cleaned);
+    return isNaN(num) || num < 0 ? "0" : String(Math.floor(num));
+  }
+
+  function parseVehicleSpreadsheet(rows: Record<string, string>[]): VehicleCsvRow[] {
+    return rows.map((row) => {
+      const r: Record<string, string> = {};
+      for (const [key, value] of Object.entries(row)) {
+        r[normalizeKey(key)] = String(value ?? "");
+      }
+      return {
+        patente: r.dominio || r.patente || "",
+        fabricante: r.marca || r.fabricante || "",
+        modelo: r.modelo || "",
+        color: r.color || "",
+        tipo_caja: (r.transmison || r.transmision || r.tipocaja || "").toLowerCase() === "automatico" ? 0 : 1,
+        precio_info: cleanNumeric(r.precioinfo || r.precio_info || "0"),
+        precio_vidriera: cleanNumeric(r.precioventapublico || r.ventapublico || r.preciovidriera || r.precio_vidriera || "0"),
+        precio_cliente: cleanNumeric(r.precioclientevendedor || r.preciocliente || r.precio_cliente || "0"),
+        tipo_combustible: r.tipocombustible || r.tipo_combustible || "nafta",
+        tipo_consecion: r.tipoconsecion || r.tipoconsignacion || r.tipo_consecion || "concesionario",
+        kilometros: cleanNumeric(r.kilometros || "0"),
+        anio_fabricacion: parseInt(r.año || r.ano || r.anio || r.anio_fabricacion || "") || new Date().getFullYear(),
+        tipos_precios: parseInt(r.tipospreciousdars || r.tiposprecio || r.tipos_precios || "") || 0,
+        cuil_contacto: r.cuilcontacto || r.cuil || "",
+        nombre_contacto: r.apellidoynombredelcliente || r.nombrecompleto || r.nombre || "",
+      };
+    });
   }
 
   function parseCSV(csvText: string): VehicleCsvRow[] {
     const lines = csvText.trim().split("\n");
     if (lines.length < 2) return [];
     const headers = lines[0].split(",").map((h) => h.trim());
-    const rows: VehicleCsvRow[] = [];
+    const jsonRows: Record<string, string>[] = [];
     for (let i = 1; i < lines.length; i++) {
       const values = lines[i].split(",").map((v) => v.trim());
       if (values.length !== headers.length) continue;
@@ -288,24 +341,9 @@ export default function DashboardContent() {
       headers.forEach((header, index) => {
         row[header] = values[index];
       });
-      rows.push({
-        patente: row.patente || "",
-        fabricante: row.fabricante || "",
-        modelo: row.modelo || "",
-        color: row.color || "",
-        tipo_caja: row.tipo_caja === "automatico" ? 0 : 1,
-        precio_info: row.precio_info || "0",
-        precio_vidriera: row.precio_vidriera || "0",
-        precio_cliente: row.precio_cliente || "0",
-        tipo_combustible: row.tipo_combustible || "nafta",
-        tipo_consecion: row.tipo_consecion || "concesionario",
-        kilometros: row.kilometros || "0",
-        anio_fabricacion: parseInt(row.anio_fabricacion) || new Date().getFullYear(),
-        tipos_precios: parseInt(row.tipos_precios) || 0,
-        cuil_contacto: row.cuil_contacto || "",
-      });
+      jsonRows.push(row);
     }
-    return rows;
+    return parseVehicleSpreadsheet(jsonRows);
   }
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -315,17 +353,52 @@ export default function DashboardContent() {
     setImportError("");
     setImportSuccess("");
     try {
-      const text = await file.text();
-      const vehicles = parseCSV(text);
+      let vehicles: VehicleCsvRow[];
+      if (file.name.endsWith(".xlsx")) {
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, { type: "array" });
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        const json = XLSX.utils.sheet_to_json<Record<string, string>>(sheet);
+        vehicles = parseVehicleSpreadsheet(json);
+      } else {
+        const text = await file.text();
+        vehicles = parseCSV(text);
+      }
       if (vehicles.length === 0) {
-        setImportError("No se encontraron vehículos en el archivo CSV");
+        setImportError("No se encontraron vehículos en el archivo");
         return;
       }
       setParsedVehicles(vehicles);
     } catch (err) {
-      setImportError("Error al leer el archivo CSV");
+      setImportError("Error al leer el archivo");
     }
   };
+
+  async function ensureContactsForImport(vehicles: VehicleCsvRow[]) {
+    const existingContacts = await contactsApi.getContacts();
+    const cuilToId = new Map(existingContacts.map(c => [c.cuil || "", c.id_contacto || c.id]));
+
+    for (const v of vehicles) {
+      if (!v.cuil_contacto || cuilToId.has(v.cuil_contacto)) continue;
+      try {
+        const newContact = await contactsApi.createContact({
+          nombre_completo: v.nombre_contacto || "Sin Nombre",
+          cuil: v.cuil_contacto,
+          email: "",
+          telefono: "",
+        });
+        cuilToId.set(v.cuil_contacto, newContact.id_contacto || newContact.id);
+      } catch {
+        const fallbackId = crypto.randomUUID?.() || "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+          const r = (Math.random() * 16) | 0;
+          const v = c === "x" ? r : (r & 0x3) | 0x8;
+          return v.toString(16);
+        });
+        cuilToId.set(v.cuil_contacto, fallbackId);
+      }
+    }
+    return cuilToId;
+  }
 
   const handleImport = async () => {
     if (parsedVehicles.length === 0) return;
@@ -333,12 +406,11 @@ export default function DashboardContent() {
     setImportError("");
     setImportSuccess("");
     try {
-      const contacts = await contactsApi.getContacts();
-      const contactMap = new Map(contacts.map(c => [c.cuil || "", c.id_contacto || c.id]));
+      const contactMap = await ensureContactsForImport(parsedVehicles);
 
       const vehiclesToImport = parsedVehicles.map((v) => ({
         ...v,
-        activo: importSold ? "n" : "s",
+        activo: importSold ? "V" : "S",
         id_contacto: v.cuil_contacto
           ? contactMap.get(v.cuil_contacto) || null
           : null,
@@ -508,6 +580,35 @@ export default function DashboardContent() {
       preselectedCarId,
       preselectedContactId,
     });
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const { type, id } = (e as CustomEvent).detail;
+      if (type === "car") {
+        setFilter("vehiculos");
+        const car = cars.find((c) => c.id_vehiculo === id);
+        if (car) {
+          setSelectedCarForDetail(car);
+          setCarDetailOpen(true);
+        }
+      } else if (type === "contact") {
+        setFilter("contactos");
+        const contact = contacts.find(
+          (c) => c.id_contacto === id || c.id === id,
+        );
+        if (contact) {
+          setSelectedContactForDetail(contact);
+          setContactDetailOpen(true);
+        }
+      } else if (type === "note") {
+        setFilter("notas");
+        const note = notes.find((n) => n.id_nota === id || n.id === id);
+        if (note) openNoteModal(note);
+      }
+    };
+    window.addEventListener("search-select", handler);
+    return () => window.removeEventListener("search-select", handler);
+  }, [cars, contacts, notes]);
   const closeModal = () =>
     setModalState({ isOpen: false, type: null, data: null });
 
@@ -519,7 +620,7 @@ export default function DashboardContent() {
     if (!user) return;
 
     updateNoteByVehicle(selectedCar.id_vehiculo, { oculta: true });
-    updateCar(selectedCar.id_vehiculo, { estado: "vendido", disponible: 1 });
+    updateCar(selectedCar.id_vehiculo, { estado: "vendido", disponible: 1, activo: "V" });
 
     const transacciones = getTransacciones();
     transacciones.push({
@@ -532,6 +633,13 @@ export default function DashboardContent() {
     });
     localStorage.setItem("transacciones", JSON.stringify(transacciones));
 
+    vehiclesApi.sellCar({
+      id_vehiculo: selectedCar.id_vehiculo,
+      id_contacto: selectedCar.id_contacto || "",
+    }).catch((err) => {
+      console.error("Error registrando venta en API:", err);
+    });
+
     setSellModalOpen(false);
     setSellNotes("");
     setCarPopoverOpen(false);
@@ -543,7 +651,9 @@ export default function DashboardContent() {
     const user = getCurrentUser();
     if (!user) return;
 
-    let contactId = selectedContactForSale?.id;
+    let contactId = selectedContactForSale
+      ? (selectedContactForSale.id_contacto || selectedContactForSale.id)
+      : undefined;
 
     if (showNewContactForm && newContactName) {
       const newContact = saveContact({
@@ -562,6 +672,7 @@ export default function DashboardContent() {
     updateCar(selectedCarForSale.id_vehiculo, {
       estado: "vendido",
       disponible: 1,
+      activo: "V",
       id_contacto: contactId,
     });
 
@@ -571,6 +682,14 @@ export default function DashboardContent() {
       id_contacto: contactId,
       tipo: "venta",
       notas: sellNotes,
+    });
+
+    vehiclesApi.sellCar({
+      id_vehiculo: selectedCarForSale.id_vehiculo,
+      id_contacto: contactId || "",
+    }).catch((err) => {
+      console.error("Error registrando venta en API:", err);
+      toast.error("La venta se guardó localmente pero hubo un error al sincronizar con el servidor.");
     });
 
     setSellModalOpen(false);
@@ -591,7 +710,7 @@ export default function DashboardContent() {
     const user = getCurrentUser();
     if (!user) return;
 
-    updateCar(target.id_vehiculo, { estado: "devuelto", disponible: 2 });
+    updateCar(target.id_vehiculo, { estado: "devuelto", disponible: 2, activo: "D" });
 
     const transacciones = getTransacciones();
     transacciones.push({
@@ -604,6 +723,14 @@ export default function DashboardContent() {
     });
     localStorage.setItem("transacciones", JSON.stringify(transacciones));
 
+    vehiclesApi.returnCar({
+      id_vehiculo: target.id_vehiculo,
+      id_contacto: target.id_contacto,
+      notas: returnNotes || undefined,
+    }).catch((err) => {
+      console.error("Error registrando devolución en API:", err);
+    });
+
     setCarPopoverOpen(false);
     loadData();
   };
@@ -613,7 +740,9 @@ export default function DashboardContent() {
     const user = getCurrentUser();
     if (!user) return;
 
-    let contactId = selectedContactForReturn?.id;
+    let contactId = selectedContactForReturn
+      ? (selectedContactForReturn.id_contacto || selectedContactForReturn.id)
+      : undefined;
 
     if (showReturnNewContactForm && returnNewContactName) {
       const newContact = saveContact({
@@ -631,6 +760,7 @@ export default function DashboardContent() {
     updateCar(selectedCarForReturn.id_vehiculo, {
       estado: "devuelto",
       disponible: 2,
+      activo: "D",
       id_contacto: contactId,
     });
 
@@ -640,6 +770,15 @@ export default function DashboardContent() {
       id_contacto: contactId,
       tipo: "devolucion",
       notas: returnNotes,
+    });
+
+    vehiclesApi.returnCar({
+      id_vehiculo: selectedCarForReturn.id_vehiculo,
+      id_contacto: contactId,
+      notas: returnNotes || undefined,
+    }).catch((err) => {
+      console.error("Error registrando devolución en API:", err);
+      toast.error("La devolución se guardó localmente pero hubo un error al sincronizar con el servidor.");
     });
 
     setReturnModalOpen(false);
@@ -742,16 +881,8 @@ export default function DashboardContent() {
               : "border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-dark",
           )}
         >
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-500">Total</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                {cars.length}
-              </p>
-            </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-100">
-              <span className="text-lg">📊</span>
-            </div>
+          <div className="flex items-center justify-center">
+            <p className="text-sm font-medium text-gray-500">Vista general</p>
           </div>
         </button>
 
@@ -963,14 +1094,9 @@ export default function DashboardContent() {
                       </p>
                       <div className="mt-1 flex items-center gap-2">
                         <span className="font-bold text-green-600">
-                          {formatMoney(car.precio_vidriera)}
+                          {Number(car.tipos_precios ?? 1) === 0 ? "U$D" : "AR$"}{" "}
+                          {Number(car.precio_vidriera || 0).toLocaleString("es-AR")}
                         </span>
-                        {car.moneda === 0 && (
-                          <span className="text-xs text-blue-600">U$D</span>
-                        )}
-                        {car.moneda === 1 && (
-                          <span className="text-xs text-green-600">AR$</span>
-                        )}
                         {getCarGastos(car.id_vehiculo) > 0 && (
                           <span className="text-grey-300 flex items-center gap-1 text-sm">
                             <Minus className="size-3" />
@@ -999,7 +1125,7 @@ export default function DashboardContent() {
                                 return parsed.pathname + parsed.search;
                               } catch { return url; }
                             })()}
-                            alt="Preview"
+                            alt="Vista previa"
                             className="h-full w-full object-cover"
                           />
                         </div>
@@ -1211,7 +1337,14 @@ export default function DashboardContent() {
                   {selectedContactForDetail.fecha_nac && (
                     <div>
                       <p className="text-gray-400">Fecha de Nac.</p>
-                      <p className="font-medium">{selectedContactForDetail.fecha_nac}</p>
+                      <p className="font-medium">
+                        {new Date(selectedContactForDetail.fecha_nac).toLocaleDateString("es-AR", {
+                          day: "2-digit",
+                          month: "2-digit",
+                          year: "numeric",
+                          timeZone: "UTC",
+                        })}
+                      </p>
                     </div>
                   )}
                   {selectedContactForDetail.intencion && selectedContactForDetail.intencion !== "ninguna" && (
@@ -1285,7 +1418,7 @@ export default function DashboardContent() {
                     return <p className="text-sm text-gray-400">Sin vehículos vinculados</p>;
                   }
                   return (
-                    <div className="space-y-2">
+                    <div className="space-y-2 max-h-60 overflow-y-auto">
                       {linkedCars.map((car) => (
                         <div key={car.id_vehiculo} className="flex items-center justify-between rounded-md border p-3 gap-3">
                           {car.imagenes ? (
@@ -1318,8 +1451,19 @@ export default function DashboardContent() {
                             <p className="font-medium text-sm">{car.fabricante} {car.modelo}</p>
                             <p className="text-xs text-gray-500">{car.patente} • {car.kilometros} km • {getCarYear(car)}</p>
                           </div>
-                          <span className={`shrink-0 text-xs font-medium px-2 py-0.5 rounded-full ${car.activo === "s" ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
-                            {car.activo === "s" ? "Disponible" : "Vendido"}
+                          <span className={`shrink-0 text-xs font-medium px-2 py-0.5 rounded-full ${
+                            car.activo === "S" || (car as any).activo === "s"
+                              ? "bg-green-100 text-green-700"
+                              : car.activo === "V" || (car as any).activo === "n"
+                                ? "bg-red-100 text-red-700"
+                                : "bg-orange-100 text-orange-700"
+                          }`}
+                            >
+                              {car.activo === "S" || (car as any).activo === "s"
+                                ? "Disponible"
+                                : car.activo === "V" || (car as any).activo === "n"
+                                  ? "Vendido"
+                                  : "Devuelto"}
                           </span>
                         </div>
                       ))}
@@ -1393,6 +1537,7 @@ export default function DashboardContent() {
                           <p className="mt-1 text-xs text-gray-400">
                             {new Date(note.fecha_creacion).toLocaleString("es-AR", {
                               day: "2-digit", month: "2-digit", year: "numeric",
+                              timeZone: "America/Argentina/Buenos_Aires",
                             })}
                           </p>
                         </div>
@@ -1501,7 +1646,37 @@ export default function DashboardContent() {
                     </div>
                     <div className="flex justify-between border-b pb-2">
                       <span className="text-gray-400">Precio</span>
-                      <span className="font-bold text-green-600">{formatMoney(selectedCarForDetail.precio_vidriera)}</span>
+                      <span className="font-bold text-green-600">
+                        {Number(selectedCarForDetail.tipos_precios ?? 1) === 0 ? "U$D" : "AR$"}{" "}
+                        {Number(selectedCarForDetail.precio_vidriera || 0).toLocaleString("es-AR")}
+                      </span>
+                    </div>
+                    <div className="flex justify-between border-b pb-2">
+                      <span className="text-gray-400">Titular</span>
+                      <span
+                        className="cursor-pointer font-medium text-blue-600 hover:text-blue-800 hover:underline"
+                        onClick={() => {
+                          const owner = contacts.find(
+                            (c) =>
+                              c.id_contacto === selectedCarForDetail.id_contacto ||
+                              c.id === selectedCarForDetail.id_contacto,
+                          );
+                          if (owner) {
+                            setCarDetailOpen(false);
+                            setSelectedContactForDetail(owner);
+                            setContactDetailOpen(true);
+                          }
+                        }}
+                      >
+                        {(() => {
+                          const owner = contacts.find(
+                            (c) =>
+                              c.id_contacto === selectedCarForDetail.id_contacto ||
+                              c.id === selectedCarForDetail.id_contacto,
+                          );
+                          return owner?.nombre_completo || "—";
+                        })()}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -1580,6 +1755,7 @@ export default function DashboardContent() {
                           <p className="mt-0.5 text-xs text-gray-400">
                             {new Date(note.fecha_creacion).toLocaleString("es-AR", {
                               day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
+                              timeZone: "America/Argentina/Buenos_Aires",
                             })}
                           </p>
                         </div>
@@ -1598,13 +1774,13 @@ export default function DashboardContent() {
         </DialogContent>
       </Dialog>
 
-      {(filter === "todos" || filter === "vehiculos") && showVendidas && soldCars.length > 0 && (
+      {(filter === "todos" || filter === "vehiculos") && showVendidas && inactiveCars.length > 0 && (
           <div className="mt-8">
             <h2 className="mb-4 text-xl font-bold text-gray-900 dark:text-white">
-              Vehículos Vendidos ({soldCars.length})
+              Vehículos Vendidos y Devueltos ({inactiveCars.length})
             </h2>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-              {soldCars.map((car) => (
+              {inactiveCars.map((car) => (
                 <Popover
                   key={car.id_vehiculo}
                   open={
@@ -1618,8 +1794,28 @@ export default function DashboardContent() {
                 >
                   <PopoverTrigger asChild>
                     <Card className="cursor-pointer p-4 hover:shadow-lg">
-                      <div className="flex items-center justify-between gap-4">
-                        <div className="flex-1">
+                      <div className="flex items-start justify-between gap-4">
+                        <div
+                          className="flex-1 min-w-0 cursor-pointer"
+                          onClick={async () => {
+                            setSelectedCarForDetail(car);
+                            setCarDetailOpen(true);
+                            setPreviewImageIndex(0);
+                            try {
+                              const token = localStorage.getItem("authToken");
+                              const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://192.168.0.166:3400/api";
+                              const res = await fetch(`${apiBase}/inv/vehiculo/${car.id_vehiculo}/imagenes`, {
+                                headers: { ...(token && { Authorization: `Bearer ${token}` }) },
+                              });
+                              if (res.ok) {
+                                const data = await res.json();
+                                setDetailImages((data.imagenes || []).map((img: { url: string }) => img.url));
+                              }
+                            } catch (e) {
+                              console.error("Error fetching detail images:", e);
+                            }
+                          }}
+                        >
                           <h3 className="font-semibold text-gray-900 dark:text-white">
                             {car.fabricante} {car.modelo}
                           </h3>
@@ -1627,28 +1823,78 @@ export default function DashboardContent() {
                             {getCarYear(car)} • {car.color}
                           </p>
                           <p className="text-sm text-gray-500">
-                            {car.kilometros} km
+                            {car.kilometros} km •{" "}
+                            {car.tipo_caja === "automatico"
+                              ? "Automático"
+                              : "Manual"}
                           </p>
                           <div className="mt-1 flex items-center gap-2">
-                            <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
-                              Vendido
+                            <span className="font-bold text-green-600">
+                              {Number(car.tipos_precios ?? 1) === 0 ? "U$D" : "AR$"}{" "}
+                              {Number(car.precio_vidriera || 0).toLocaleString("es-AR")}
+                            </span>
+                            {getCarGastos(car.id_vehiculo) > 0 && (
+                              <span className="text-grey-300 flex items-center gap-1 text-sm">
+                                <Minus className="size-3" />
+                                {formatMoney(
+                                  getCarGastos(car.id_vehiculo).toString(),
+                                )}
+                              </span>
+                            )}
+                            <span className={`shrink-0 text-xs font-medium px-2 py-0.5 rounded-full ${
+                              (car as any).activo === "V" || (car as any).activo === "n" || car.estado === "vendido"
+                                ? "bg-red-100 text-red-700"
+                                : "bg-orange-100 text-orange-700"
+                            }`}
+                            >
+                              {(car as any).activo === "V" || (car as any).activo === "n" || car.estado === "vendido"
+                                ? "Vendido"
+                                : "Devuelto"}
                             </span>
                           </div>
                         </div>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedCar(car);
-                            setCarModalState({
-                              isOpen: true,
-                              car: car,
-                            });
-                          }}
-                        >
-                          <Edit className="size-4" />
-                        </Button>
+                        <div className="flex shrink-0 flex-col items-center gap-2">
+                          {car.imagenes ? (
+                            <div
+                              className="h-16 w-24 shrink-0 overflow-hidden rounded-md border cursor-pointer"
+                              onClick={() => {
+                                setSelectedCarForImages(car);
+                                setPreviewImageIndex(0);
+                                setImagePreviewOpen(true);
+                              }}
+                            >
+                              <img
+                                src={(() => {
+                                  const url = Array.isArray(car.imagenes) ? car.imagenes[0] : car.imagenes;
+                                  try {
+                                    const parsed = new URL(url);
+                                    return parsed.pathname + parsed.search;
+                                  } catch { return url; }
+                                })()}
+                                alt="Vista previa"
+                                className="h-full w-full object-cover"
+                              />
+                            </div>
+                          ) : (
+                            <div className="flex h-16 w-24 shrink-0 items-center justify-center rounded-md bg-gray-100">
+                              <CarIcon className="size-5 text-gray-400" />
+                            </div>
+                          )}
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedCar(car);
+                              setCarModalState({
+                                isOpen: true,
+                                car: car,
+                              });
+                            }}
+                          >
+                            <Edit className="size-4" />
+                          </Button>
+                        </div>
                       </div>
                     </Card>
                   </PopoverTrigger>
@@ -1754,6 +2000,7 @@ export default function DashboardContent() {
                                         year: "numeric",
                                         hour: "2-digit",
                                         minute: "2-digit",
+                                        timeZone: "America/Argentina/Buenos_Aires",
                                       })}
                                     </p>
                                   </div>
@@ -1789,6 +2036,7 @@ export default function DashboardContent() {
                           year: "numeric",
                           hour: "2-digit",
                           minute: "2-digit",
+                          timeZone: "America/Argentina/Buenos_Aires",
                         })}
                         {note.fecha_modificacion && note.fecha_modificacion !== note.fecha_creacion && (
                           <span className="ml-2">
@@ -1801,6 +2049,7 @@ export default function DashboardContent() {
                                 year: "numeric",
                                 hour: "2-digit",
                                 minute: "2-digit",
+                                timeZone: "America/Argentina/Buenos_Aires",
                               },
                             )}
                           </span>
@@ -2315,7 +2564,7 @@ export default function DashboardContent() {
                   <input
                     type="file"
                     id="csvFileImport"
-                    accept=".csv"
+                    accept=".csv,.xlsx"
                     onChange={handleFileChange}
                     className="absolute inset-0 w-full cursor-pointer opacity-0"
                   />
@@ -2326,10 +2575,10 @@ export default function DashboardContent() {
                   >
                     <Upload className="mb-2 size-8 text-gray-4" />
                     <p className="text-sm font-medium">
-                      <span className="text-primary"> click to upload</span> or drag
-                      and drop
+                      <span className="text-primary">hacé clic para subir</span> o arrastrá
+                      y soltá
                     </p>
-                    <p className="text-xs text-gray-4">CSV (max 5MB)</p>
+                    <p className="text-xs text-gray-4">CSV (máx. 5 MB)</p>
                   </label>
                 </div>
 
@@ -2435,8 +2684,8 @@ export default function DashboardContent() {
                   >
                     <Upload className="mb-2 size-8 text-gray-4" />
                     <p className="text-sm font-medium">
-                      <span className="text-primary"> click to upload</span> or drag
-                      and drop
+                      <span className="text-primary">hacé clic para subir</span> o arrastrá
+                      y soltá
                     </p>
                     <p className="text-xs text-gray-4">CSV o Excel (.xlsx)</p>
                   </label>
@@ -2629,7 +2878,7 @@ function CarForm({
     car?.precio_vidriera || "",
   );
   const [moneda, setMoneda] = useState<0 | 1>(
-    (car as any)?.tipos_precios ?? car?.moneda ?? 1,
+    Number(car?.tipos_precios ?? 1) as 0 | 1,
   );
   const [fechaRecibido, setFechaRecibido] = useState(
     car?.fecha_recibido ||
@@ -2653,6 +2902,25 @@ function CarForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!patente.trim() || !fabricante.trim() || !modelo.trim() || !color.trim()) {
+      toast.error("Completá todos los campos obligatorios (Patente, Fabricante, Modelo, Color).");
+      return;
+    }
+
+    if (!precioVidriera.trim()) {
+      toast.error("El precio vidriera es obligatorio.");
+      return;
+    }
+
+    const placeholderUuid = placeholderContact
+      ? (placeholderContact.id_contacto || placeholderContact.id)
+      : null;
+    if (!idContacto || idContacto === placeholderUuid) {
+      toast.error("Seleccioná un titular (contacto) para el vehículo.");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -2675,6 +2943,7 @@ function CarForm({
           anio_fabricacion: anio ? parseInt(anio) : undefined,
           fecha_recibido: fechaRecibido,
         });
+        toast.success("Vehículo actualizado correctamente");
       } else {
         const payload = {
           patente,
@@ -2692,15 +2961,16 @@ function CarForm({
           tipo_consecion: tipoConcesion,
           anio_fabricacion: anio ? parseInt(anio) : new Date().getFullYear(),
         };
-        console.log("Payload registroVehiculo:", payload);
         await carsApi.registroVehiculo(payload);
+        toast.success("Vehículo registrado correctamente");
       }
+      onClose();
       window.location.reload();
     } catch (error) {
       console.error("Error guardando vehículo:", error);
+      toast.error("Error al guardar el vehículo. Revisá los datos e intentá de nuevo.");
     } finally {
       setLoading(false);
-      onClose();
     }
   };
 
@@ -2888,6 +3158,28 @@ function CarForm({
   );
 }
 
+const formatDateForDisplay = (dateStr: string): string => {
+  if (!dateStr) return "";
+  const datePart = dateStr.split(" ")[0].split("T")[0];
+  if (!datePart.includes("/")) {
+    const [year, month, day] = datePart.split("-");
+    if (year && month && day) {
+      return `${day}/${month}/${year}`;
+    }
+  }
+  return dateStr;
+};
+
+const formatDateForDB = (dateStr: string): string => {
+  if (!dateStr) return "";
+  if (dateStr.includes("-")) return dateStr;
+  const [day, month, year] = dateStr.split("/");
+  if (year) {
+    return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+  }
+  return dateStr;
+};
+
 function ContactForm({
   contact,
   onClose,
@@ -2904,7 +3196,9 @@ function ContactForm({
   const [telefono, setTelefono] = useState(contact?.telefono || "");
   const [cuil, setCuil] = useState(contact?.cuil || "");
   const [fechaNacimiento, setFechaNacimiento] = useState(
-    contact?.fecha_nacimiento || "",
+    contact?.fecha_nacimiento
+      ? formatDateForDisplay(contact.fecha_nacimiento)
+      : "",
   );
   const [intencion, setIntencion] = useState<IntencionContacto>(
     contact?.intencion || "ninguna",
@@ -2915,28 +3209,41 @@ function ContactForm({
     const user = getCurrentUser();
     if (!user) return;
 
+    const fechaNacDB = formatDateForDB(fechaNacimiento);
+
     if (contact) {
       await contactsApi.updateContact(contact.id_contacto || contact.id, {
         nombre_completo: nombreCompleto,
         email,
         telefono,
         cuil: cuil,
-        fecha_nacimiento: fechaNacimiento,
+        fecha_nac: fechaNacDB,
         intencion,
       });
       onClose();
     } else {
-      const savedContact = saveContact({
+      const savedContactApi = await contactsApi.createContact({
+        nombre_completo: nombreCompleto,
+        email,
+        telefono,
+        cuil: cuil,
+        fecha_nac: fechaNacDB,
+        intencion,
+      });
+
+      saveContact({
+        ...savedContactApi,
         id_usuario: user.id,
         nombre_completo: nombreCompleto,
         email,
         telefono,
         cuil: cuil,
-        fecha_nacimiento: fechaNacimiento,
+        fecha_nacimiento: fechaNacDB,
         intencion: intencion,
       });
+
       if (intencion === "vender" && onVender) {
-        onVender(savedContact);
+        onVender(savedContactApi);
       } else {
         onClose();
       }
@@ -2995,9 +3302,20 @@ function ContactForm({
           <Label htmlFor="fechaNacimiento">Fecha de Nacimiento</Label>
           <Input
             id="fechaNacimiento"
-            type="date"
-            value={fechaNacimiento}
-            onChange={(e) => setFechaNacimiento(e.target.value)}
+            type="text"
+            value={formatDateForDisplay(fechaNacimiento)}
+            onChange={(e) => {
+              let value = e.target.value.replace(/[^\d/]/g, "");
+              if (value.length === 2 && !value.includes("/")) {
+                value = value + "/";
+              } else if (value.length === 5 && value.split("/").length === 2) {
+                value = value + "/";
+              } else if (value.length > 10) {
+                value = value.slice(0, 10);
+              }
+              setFechaNacimiento(value);
+            }}
+            placeholder="dd/mm/aaaa"
           />
         </div>
       </div>
@@ -3055,7 +3373,7 @@ function NoteForm({
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    setVehiculos(getCars().filter((c) => c.activo === "s" || c.estado === "disponible"));
+    setVehiculos(getCars().filter((c) => c.activo === "S" || (c as any).activo === "s" || c.estado === "disponible"));
     setContactos(getContacts());
   }, []);
 

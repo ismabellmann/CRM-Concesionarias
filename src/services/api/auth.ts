@@ -30,7 +30,7 @@ export interface AuthResponse {
     name: string;
     nombre_completo?: string;
     telefono?: string;
-    nombre_consecionaria?: string;
+    nombre_concesionaria?: string;
     dealershipName?: string;
     dealershipLogo?: string;
   };
@@ -123,7 +123,7 @@ export const authApi = {
   updateUser: async (data: {
     nombre_completo: string;
     telefono: string;
-    nombre_consecionaria: string;
+    nombre_concesionaria: string;
   }): Promise<AuthResponse["user"]> => {
     const response = await fetchApi("/auth/updateUser", {
       method: "PUT",

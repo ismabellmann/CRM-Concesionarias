@@ -1,92 +1,58 @@
-# NextAdmin - Next.js Admin Dashboard Template and Components
+# Concesionaria Dashboard
 
-**NextAdmin** is a Free, open-source Next.js admin dashboard toolkit featuring 200+ UI components and templates that come with pre-built elements, components, pages, high-quality design, integrations, and much more to help you create powerful admin dashboards with ease.
+Panel de gestion integral para concesionarias de vehiculos. Permite administrar el inventario de autos, contactos, notas y generar reportes, todo con soporte offline-first y sincronizacion con API.
 
+## Stack tecnologico
 
-[![nextjs admin template](https://cdn.pimjo.com/nextadmin-2.png)](https://nextadmin.co/)
+- **Framework:** Next.js 16 (App Router), TypeScript estricto
+- **Estilos:** Tailwind CSS 3.4, tailwind-merge, class-variance-authority
+- **Graficos:** ApexCharts, react-apexcharts
+- **PDF:** jsPDF 4
+- **Iconos:** Lucide React
+- **Notificaciones:** Sonner
+- **Datos:** localStorage como capa offline, PostgreSQL como backend
 
+## Funcionalidades principales
 
-**NextAdmin** provides you with a diverse set of dashboard UI components, elements, examples and pages necessary for creating top-notch admin panels or dashboards with **powerful** features and integrations. Whether you are working on a complex web application or a basic website, **NextAdmin** has got you covered.
+- **Inventario de vehiculos:** alta, edicion, baja, venta y devolucion de autos con carga de imagenes
+- **Gestion de contactos:** administracion de clientes con estados (pasivo, en proceso, cerrado) e intenciones de compra/venta
+- **Notas y apendices:** registro de notas vinculadas a vehiculos y contactos, con notas agregadas
+- **Brochures en PDF:** generacion de fichas comerciales en formato A4 con campos seleccionables
+- **Importacion/exportacion:** carga masiva desde Excel y exportacion del inventario
+- **Historial de movimientos:** seguimiento de cambios y transacciones por vehiculo
+- **Graficos y metricas:** dashboard con indicadores de rendimiento sobre ventas e inventario
+- **Autenticacion:** registro, inicio de sesion y perfil de usuario
+- **Modo oscuro:** soporte completo para tema claro y oscuro
+- **PWA:** instalable como aplicacion de escritorio
 
-### [✨ Visit Website](https://nextadmin.co/)
-### [🚀 Live Demo](https://demo.nextadmin.co/)
-### [📖 Docs](https://docs.nextadmin.co/)
+## Flujo de trabajo
 
-By leveraging the latest features of **Next.js 14** and key functionalities like **server-side rendering (SSR)**, **static site generation (SSG)**, and seamless **API route integration**, **NextAdmin** ensures optimal performance. With the added benefits of **React 18 advancements** and **TypeScript** reliability, **NextAdmin** is the ultimate choice to kickstart your **Next.js** project efficiently.
+El sistema opera con dos fuentes de datos: la API REST como fuente primaria y localStorage como respaldo offline. Al cargar la aplicacion, se intenta obtener los datos desde la API; si falla, se recurre al almacenamiento local.
 
-## Installation
+Las relaciones principales del modelo de datos son:
 
-1. Download/fork/clone the repo and Once you're in the correct directory, it's time to install all the necessary dependencies. You can do this by typing the following command:
+- Un **vehiculo** puede tener un **contacto** asociado (comprador/vendedor)
+- Una **nota** puede vincularse a un **vehiculo** y/o a un **contacto**
+- Un **contacto** puede tener un **vehiculo de interes** referenciado
 
-```
+## Variables de entorno
+
+| Variable | Uso |
+|----------|-----|
+| `NEXT_PUBLIC_API_URL` | URL base de la API (fallback: `http://localhost:3400/api`) |
+| `NEXT_PUBLIC_TESTING_API_URL` | URL alternativa para desarrollo |
+
+## Instalacion
+
+```bash
 npm install
-```
-If you're using **Yarn** as your package manager, the command will be:
-
-```
-yarn install
-```
-
-2. Okay, you're almost there. Now all you need to do is start the development server. If you're using **npm**, the command is:
-
-```
 npm run dev
 ```
-And if you're using **Yarn**, it's:
 
+## Construccion y deploy
+
+```bash
+npm run build
 ```
-yarn dev
-```
 
-And voila! You're now ready to start developing. **Happy coding**!
-
-## Highlighted Features
-**200+ Next.js Dashboard Ul Components and Templates** - includes a variety of prebuilt **Ul elements, components, pages, and examples** crafted with a high-quality design.
-Additionally, features seamless **essential integrations and extensive functionalities**.
-
-- A library of over **200** professional dashboard UI components and elements.
-- Five distinctive dashboard variations, catering to diverse use-cases.
-- A comprehensive set of essential dashboard and admin pages.
-- More than **45** **Next.js** files, ready for use.
-- Styling facilitated by **Tailwind CSS** files.
-- A design that resonates premium quality and high aesthetics.
-- A handy UI kit with assets.
-- Over ten web apps complete with examples.
-- Support for both **dark mode** and **light mode**.
-- Essential integrations including - Authentication (**NextAuth**), Database (**Postgres** with **Prisma**), and Search (**Algolia**).
-- Detailed and user-friendly documentation.
-- Customizable plugins and add-ons.
-- **TypeScript** compatibility.
-- Plus, much more!
-
-All these features and more make **NextAdmin** a robust, well-rounded solution for all your dashboard development needs.
-
-## Update Logs
-
-### Version 1.2.3 - [Mar 16, 2026]
-- Update Next.js to ^16.1.6 and configure image qualities
-
-### Version 1.2.2 - [December 01, 2025]
-- Updated to Next.js 16
-- Updated dependencies.
-
-### Version 1.2.1 - [Mar 20, 2025]
-- Fix Peer dependency issues and NextConfig warning.
-- Updated apexcharts and react-apexhcarts to the latest version.
-
-### Version 1.2.0 - Major Upgrade and UI Improvements - [Jan 27, 2025]
-
-- Upgraded to Next.js v15 and updated dependencies
-- API integration with loading skeleton for tables and charts.
-- Improved code structure for better readability.
-- Rebuilt components like dropdown, sidebar, and all ui-elements using accessibility practices.
-- Using search-params to store dropdown selection and refetch data.
-- Semantic markups, better separation of concerns and more.
-
-### Version 1.1.0
-- Updated Dependencies
-- Removed Unused Integrations
-- Optimized App
-
-### Version 1.0
-- Initial Release - [May 13, 2024]
+La salida se genera en el directorio `out/` como exportacion estatica de Next.js, lista para servir con nginx o cualquier servidor estatico.

@@ -13,10 +13,10 @@ export interface Car {
   precio_info: string;
   precio_cliente: string;
   precio_vidriera: string;
-  moneda?: 0 | 1;
+  tipos_precios?: 0 | 1;
   id_contacto?: string;
   estado?: CarEstado;
-  activo?: "s" | "n";
+  activo?: "S" | "V" | "D";
   disponible?: 0 | 1 | 2;
   imagenes: string | string[];
   fecha_creacion?: string;
@@ -136,7 +136,7 @@ export interface User {
   name: string;
   nombre_completo?: string;
   telefono?: string;
-  nombre_consecionaria?: string;
+  nombre_concesionaria?: string;
   password?: string;
   dealershipName?: string;
   dealershipLogo?: string;

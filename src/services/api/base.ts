@@ -42,7 +42,7 @@ export async function fetchApi(
     } catch {}
 
     throw new Error(
-      `API Error: ${response.status} ${response.statusText} — ${options.method || "GET"} ${endpoint}${bodyText ? ` — ${bodyText.slice(0, 200)}` : ""}`,
+      `API Error: ${response.status} ${response.statusText} — ${options.method || "GET"} ${endpoint}${bodyText ? ` — ${bodyText}` : ""}`,
     );
   }
 

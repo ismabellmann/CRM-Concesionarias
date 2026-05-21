@@ -674,7 +674,7 @@ export function CarModal({
               </div>
               <div>
                 <label className="mb-1 block text-sm font-medium text-gray-700">
-                  Email
+                  Correo electrónico
                 </label>
                 <input
                   type="email"

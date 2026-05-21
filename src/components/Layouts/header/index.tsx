@@ -107,7 +107,7 @@ export function Header() {
         setEditName(currentUser.nombre_completo || currentUser.name || "");
         setEditEmail(currentUser.email || "");
         setEditDealershipName(
-          currentUser.nombre_consecionaria || currentUser.dealershipName || "",
+          currentUser.nombre_concesionaria || currentUser.dealershipName || "",
         );
         setEditDealershipLogo(currentUser.dealershipLogo || null);
         setEditTelefono(currentUser.telefono || "");
@@ -193,7 +193,7 @@ export function Header() {
       const updatedUser = await authApi.updateUser({
         nombre_completo: editName,
         telefono: editTelefono,
-        nombre_consecionaria: editDealershipName,
+        nombre_concesionaria: editDealershipName,
       });
 
       setCurrentUser({
@@ -201,7 +201,7 @@ export function Header() {
         ...updatedUser,
         name: updatedUser.nombre_completo || updatedUser.name || editName,
         dealershipName:
-          updatedUser.nombre_consecionaria ||
+          updatedUser.nombre_concesionaria ||
           updatedUser.dealershipName ||
           editDealershipName,
       });
@@ -295,7 +295,7 @@ export function Header() {
           )}
         </div>
         <span className="text-lg font-semibold text-gray-900 transition-colors hover:text-blue-600 dark:text-white dark:hover:text-blue-400">
-          {displayUser?.nombre_consecionaria ||
+          {displayUser?.nombre_concesionaria ||
             displayUser?.dealershipName ||
             "Panel de Control"}
         </span>
@@ -341,6 +341,11 @@ export function Header() {
                             onClick={() => {
                               setSearchOpen(false);
                               setSearchQuery("");
+                              window.dispatchEvent(
+                                new CustomEvent("search-select", {
+                                  detail: { type: "car", id: car.id_vehiculo },
+                                }),
+                              );
                             }}
                             className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800"
                           >
@@ -370,6 +375,11 @@ export function Header() {
                             onClick={() => {
                               setSearchOpen(false);
                               setSearchQuery("");
+                              window.dispatchEvent(
+                                new CustomEvent("search-select", {
+                                  detail: { type: "contact", id: contact.id_contacto || contact.id },
+                                }),
+                              );
                             }}
                             className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800"
                           >
@@ -394,6 +404,11 @@ export function Header() {
                             onClick={() => {
                               setSearchOpen(false);
                               setSearchQuery("");
+                              window.dispatchEvent(
+                                new CustomEvent("search-select", {
+                                  detail: { type: "note", id: note.id_nota || note.id },
+                                }),
+                              );
                             }}
                             className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800"
                           >
@@ -572,7 +587,7 @@ export function Header() {
               />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="editEmail">Email</Label>
+              <Label htmlFor="editEmail">Correo electrónico</Label>
               <Input
                 id="editEmail"
                 type="email"
